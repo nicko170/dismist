@@ -15,7 +15,7 @@ type statusFamilies struct {
 	registered, connectedSince, lastFull, lastFast *prometheus.Desc
 	configError, desiredConfigTS, protocolFeature  *prometheus.Desc
 	boots, disconnects, deliveries, rejections     *prometheus.Desc
-	sourceMismatch, authFailures, frames           *prometheus.Desc
+	authFailures, frames                           *prometheus.Desc
 	decodeErrors, messages, pushes, verifyMismatch *prometheus.Desc
 	plannedChannel                                 *prometheus.Desc
 }
@@ -33,7 +33,6 @@ func newStatusFamilies(c *collector) statusFamilies {
 		disconnects:     c.apDesc("dismist_ap_disconnects_total", "Authenticated access point sessions that ended since the session was registered."),
 		deliveries:      c.apDesc("dismist_ap_config_deliveries_total", "Configs sent to the access point in reply to ep-config."),
 		rejections:      c.apDesc("dismist_ap_config_rejections_total", "Configs the access point reported it could not apply."),
-		sourceMismatch:  c.apDesc("dismist_ap_source_mismatch_total", "Connections naming this pinned access point from an address other than its pin."),
 		authFailures:    c.apDesc("dismist_ap_auth_failures_total", "Failed authentications of this access point by stage (hello, proof); usually a wrong or rotated AP secret.", "stage"),
 		frames:          c.apDesc("dismist_ap_frames_total", "Frames received from the access point by subject (fixed list plus other).", "subject"),
 		decodeErrors:    c.apDesc("dismist_ap_telemetry_decode_errors_total", "Telemetry fields or sections skipped because they did not decode, by section; a rise usually means a firmware schema change.", "section"),
@@ -80,7 +79,6 @@ func (c *collector) collectStatus(ch chan<- prometheus.Metric, ap apState) {
 		counter(ch, f.disconnects, float64(counters.Disconnects), site, id)
 		counter(ch, f.deliveries, float64(counters.ConfigDeliveries), site, id)
 		counter(ch, f.rejections, float64(counters.ConfigRejections), site, id)
-		counter(ch, f.sourceMismatch, float64(counters.SourceMismatches), site, id)
 		for _, stage := range []string{controller.AuthStageHello, controller.AuthStageProof} {
 			counter(ch, f.authFailures, float64(counters.AuthFailures[stage]), site, id, stage)
 		}

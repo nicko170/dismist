@@ -143,7 +143,7 @@ api PUT "/api/sites/$site/advanced" '{"patch":{"Radios":[
     {"Band":"2.4","CCRev":"AU/890","CCRevSP":"AU/890","Channel":1,"Width":20,"Power":12,"RRM":{"Channel":1,"Width":20,"Power":12}},
     {"Band":"5","CCRev":"AU/890","CCRevSP":"AU/890","Channel":149,"Width":80,"Power":17,"RRM":{"Channel":149,"Width":80,"Power":17}}],
   "Monitor":{"CCRev":"AU/890"}}}' >/dev/null
-api POST /api/aps "{\"id\":\"$ap_id\",\"name\":\"Hallway\",\"site_id\":\"$site\",\"secret\":\"$ap_secret\",\"management_ip\":\"127.0.0.1\"}" >/dev/null
+api POST /api/aps "{\"id\":\"$ap_id\",\"name\":\"Hallway\",\"site_id\":\"$site\",\"secret\":\"$ap_secret\"}" >/dev/null
 fetch "$OLD_FAKEAP" before
 before_rev=$(revision_of)
 echo "v0.3.0 serves revision $before_rev ($(wc -c <"$work/before.json") bytes)"
@@ -227,9 +227,8 @@ api GET "/api/aps/$ap_id" | py "
 import json,sys
 a=json.load(sys.stdin)
 rf=a['overrides']['rf']
-print('AP static channels', '5 GHz', rf['5']['channel'], '2.4 GHz', rf['2.4']['channel'], 'pinned', a['pinned_ip'])
+print('AP static channels', '5 GHz', rf['5']['channel'], '2.4 GHz', rf['2.4']['channel'])
 assert rf['5']['channel']==149 and rf['2.4']['channel']==1
-assert a['pinned_ip']=='127.0.0.1'
 " || fail "typed AP settings"
 stop
 "$MIGRATIONCOMPAT" state "$data/controller.db"

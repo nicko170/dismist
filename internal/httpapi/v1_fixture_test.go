@@ -78,7 +78,7 @@ func newV1Fixture(t *testing.T) *v1Fixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.manager.Register(served.APID, "", control); err != nil {
+		if err := f.manager.Register(served.APID, control); err != nil {
 			t.Fatal(err)
 		}
 		f.controls[served.APID] = control

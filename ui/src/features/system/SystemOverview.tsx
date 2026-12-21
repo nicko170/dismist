@@ -86,7 +86,7 @@ export function SystemOverview() {
               ),
             },
             { label: 'CA chain and bundle', value: <ChainList chain={s.wss.chain ?? []} /> },
-            { label: 'DNS mode', value: s.dns_mode ? 'On (pinned IPs required)' : 'Off' },
+            { label: 'DNS mode', value: s.dns_mode ? 'On' : 'Off' },
             { label: 'Trusted proxies', value: s.trusted_proxies?.length ? <Mono>{s.trusted_proxies.join(', ')}</Mono> : 'None' },
           ]}
         />

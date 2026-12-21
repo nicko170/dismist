@@ -38,7 +38,6 @@ const (
 )
 
 type Options struct {
-	AllowedIP  string
 	ID         string
 	Secret     [32]byte
 	CertDER    []byte
@@ -153,7 +152,6 @@ func (c *apConn) reply(request protocol.Message, body []byte) error {
 func (c *apConn) close() error { return c.ws.Close() }
 
 type Server struct {
-	allowedIP         net.IP
 	auth              Authenticator
 	mu                sync.RWMutex
 	config            []byte
@@ -222,14 +220,6 @@ type ConnectionEvent struct {
 }
 
 func NewServer(options Options) (*Server, error) {
-	// AllowedIP optionally pins the AP to one source address. Without it the
-	// AP is accepted from anywhere and identified by its authenticated ID.
-	var allowed net.IP
-	if address := strings.TrimSpace(options.AllowedIP); address != "" {
-		if allowed = net.ParseIP(address); allowed == nil {
-			return nil, errors.New("invalid controller options")
-		}
-	}
 	source := options.ConfigSource
 	if source == "" {
 		source = ConfigSourceCompiled
@@ -269,7 +259,6 @@ func NewServer(options Options) (*Server, error) {
 		config = append([]byte(nil), options.Config...)
 	}
 	server := &Server{
-		allowedIP: allowed,
 		auth: Authenticator{
 			ID: options.ID, Secret: options.Secret,
 			CertDER: append([]byte(nil), options.CertDER...), ServerName: options.ServerName,
@@ -406,35 +395,6 @@ func (s *Server) SetFeatures(features Features) {
 // FeatureEnabled reports whether one protocol feature is on for this AP.
 func (s *Server) FeatureEnabled(feature Feature) bool { return s.Features().Has(feature) }
 
-// countSourceMismatch records a hello naming this AP from the wrong source.
-func (s *Server) countSourceMismatch(remoteAddr string) {
-	s.counters.sourceMismatches.Add(1)
-	s.mu.Lock()
-	s.emitLocked(Event{Kind: EventAuth, Severity: SeverityWarning,
-		Title:  "AP connected from an address other than its pinned source",
-		Detail: "from " + remoteHost(remoteAddr)})
-	s.mu.Unlock()
-	s.flush()
-}
-
-// AllowedManagementIP returns the AP's optional source address pin, or "".
-func (s *Server) AllowedManagementIP() string {
-	if s.allowedIP == nil {
-		return ""
-	}
-	return s.allowedIP.String()
-}
-
-// acceptsSource reports whether a connection from remoteAddr may be this AP:
-// always, unless the AP is pinned to a source address.
-func (s *Server) acceptsSource(remoteAddr string) bool {
-	if s.allowedIP == nil {
-		return true
-	}
-	host, _, err := net.SplitHostPort(remoteAddr)
-	return err == nil && net.ParseIP(host).Equal(s.allowedIP)
-}
-
 func (s *Server) ConfigSnapshot() ([]byte, uint64) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -535,7 +495,7 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		http.NotFound(writer, request)
 		return
 	}
-	if request.TLS == nil || !s.acceptsSource(request.RemoteAddr) {
+	if request.TLS == nil {
 		http.Error(writer, "AP not registered", http.StatusForbidden)
 		return
 	}

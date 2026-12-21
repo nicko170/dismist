@@ -36,7 +36,7 @@ func TestConcurrentAAndAAAAWithSameIDBothReceiveAnswers(t *testing.T) {
 	go func() { _ = upstream.ActivateAndServe() }()
 	t.Cleanup(func() { _ = upstream.Shutdown() })
 
-	resolver, err := NewResolver("127.0.0.1", "ep-terminator.mistsys.net", "192.0.2.10", upstreamPacket.LocalAddr().String())
+	resolver, err := NewResolver(mustAllow(t, "127.0.0.1"), "ep-terminator.mistsys.net", "192.0.2.10", upstreamPacket.LocalAddr().String())
 	if err != nil {
 		t.Fatal(err)
 	}

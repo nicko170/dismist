@@ -86,7 +86,6 @@ func TestAPStatusPrecedence(t *testing.T) {
 		{"config error", apObs{status: obsStatus{Connected: true, ConnectionCount: 1, AppliedRevision: 1, CompileError: "x", ConfigSource: "delivered"}}, nil, api.APStatusConfigError, nil},
 		{"auth failing", apObs{status: obsStatus{ConnectionCount: 1}}, []controller.PendingAP{{ID: homeAP, Reason: controller.PendingAuthFailed, LastSeen: now.Add(-time.Minute)}}, api.APStatusAuthFailing, []string{"offline"}},
 		{"old auth failure", apObs{status: obsStatus{ConnectionCount: 1}}, []controller.PendingAP{{ID: homeAP, Reason: controller.PendingAuthFailed, LastSeen: now.Add(-time.Hour)}}, api.APStatusOffline, nil},
-		{"source mismatch", apObs{status: obsStatus{Connected: true, ConnectionCount: 1, AppliedRevision: 1}}, []controller.PendingAP{{ID: homeAP, Reason: controller.PendingSourceMismatch, LastSeen: now}}, api.APStatusSourceMismatch, nil},
 	}
 	for _, tc := range cases {
 		ctx.pending = tc.pending

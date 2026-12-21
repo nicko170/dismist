@@ -25,10 +25,6 @@ var apOptions = []Option{
 		Tier: TierBasic, Confidence: Confirmed, DismistOnly: true, Catalogue: "design §3.6",
 	}),
 	apOption(Option{
-		Key: "ap.management_ip", Label: "Pinned source IP", Help: "Only accept this AP from this address.",
-		Control: "text", Type: "string", Tier: TierBasic, Confidence: Confirmed, DismistOnly: true, Catalogue: "design §3.6",
-	}),
-	apOption(Option{
 		Key: "ap.led_brightness", Label: "LED brightness", Help: "Inherits the site default unless overridden.",
 		Control: "slider", Type: "int", Min: Int(0), Max: Int(255), Tier: TierBasic, Confidence: Confirmed,
 		FirmwarePaths: []string{"LED.Brightness"}, Catalogue: "site-device.md §5",

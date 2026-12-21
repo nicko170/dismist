@@ -32,7 +32,7 @@ func writeBackup(t *testing.T) string {
 			{ID: dbSite, Name: "Home", Country: "AU", Advanced: json.RawMessage(`{"Radios":[{"Band":"2.4","CCRev":"AU/890","CCRevSP":"AU/890","Channel":1,"Width":20,"Power":12,"RRM":{"Channel":1,"Width":20,"Power":12}},{"Band":"5","CCRev":"AU/890","CCRevSP":"AU/890","Channel":149,"Width":80,"Power":17,"RRM":{"Channel":149,"Width":80,"Power":17}}],"Monitor":{"CCRev":"AU/890"}}`)},
 			{ID: dbOther, Name: "Office", Country: "AU"},
 		}
-		state.APs = []model.APRecord{{ID: dbAP, Name: "Hallway", SiteID: dbSite, Secret: bytes.Repeat([]byte{1}, 32), ManagementIP: "192.0.2.10",
+		state.APs = []model.APRecord{{ID: dbAP, Name: "Hallway", SiteID: dbSite, Secret: bytes.Repeat([]byte{1}, 32), LegacySourcePin: "192.0.2.10",
 			ConfigUpdatedAt: time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC), LocalFiles: []model.LocalFile{}}}
 		state.Networks = []model.Network{
 			{ID: dbNetwork, SiteID: dbSite, SSID: "Example", PSK: "example-passphrase-01", VLANID: 1, Enabled: true,
@@ -116,7 +116,7 @@ func TestDBRehearseCopy(t *testing.T) {
 	if len(state.Sites) != 1 || state.Sites[0].ID != dbSite || len(state.Networks) != 1 || state.Networks[0].SSID != "Example-LAB" {
 		t.Fatalf("copy %+v", state)
 	}
-	if len(state.APs) != 1 || state.APs[0].ID != dbLabAP || state.APs[0].ManagementIP != "" || state.APs[0].Secret[0] != 0xab {
+	if len(state.APs) != 1 || state.APs[0].ID != dbLabAP || state.APs[0].LegacySourcePin != "" || state.APs[0].Secret[0] != 0xab {
 		t.Fatalf("AP %+v", state.APs[0])
 	}
 	if len(state.Sites[0].Advanced) == 0 || len(state.Networks[0].Advanced) == 0 {

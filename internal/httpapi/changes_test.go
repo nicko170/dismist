@@ -54,7 +54,7 @@ func newChangeFixture(t *testing.T) *changeFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := manager.Register(served.APID, "", control); err != nil {
+		if err := manager.Register(served.APID, control); err != nil {
 			t.Fatal(err)
 		}
 		fixture.controls[served.APID] = control
@@ -101,8 +101,6 @@ func TestDismistOnlyEditsChangeNoConfigRevision(t *testing.T) {
 	edits := []struct{ method, path, body string }{
 		{http.MethodPut, "/api/sites/a", `{"name":"Home renamed"}`},
 		{http.MethodPut, "/api/sites/a", `{"timezone":"Australia/Brisbane"}`},
-		{http.MethodPut, "/api/aps/02-aa-00-00-00-01", `{"management_ip":"192.0.2.10"}`},
-		{http.MethodPut, "/api/aps/02-aa-00-00-00-01", `{"management_ip":""}`},
 		{http.MethodPut, "/api/aps/02-aa-00-00-00-01", `{"secret":"` + secret + `"}`},
 		{http.MethodPut, "/api/aps/02-aa-00-00-00-01", `{"model":"AP33"}`},
 		{http.MethodPut, "/api/aps/02-aa-00-00-00-01", `{"local_files":[]}`},
@@ -214,7 +212,7 @@ func serveStore(t *testing.T, store *model.BoltStore, base []byte) (http.Handler
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := manager.Register(served.APID, "", control); err != nil {
+		if err := manager.Register(served.APID, control); err != nil {
 			t.Fatal(err)
 		}
 		controls[served.APID] = control

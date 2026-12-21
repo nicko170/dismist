@@ -62,12 +62,11 @@ func TestErrorFormatOnEveryHandler(t *testing.T) {
 		{http.MethodPost, "/api/aps", `{"id":7}`, "", 400, api.ErrorCodeInvalid, "id"},
 		{http.MethodPost, "/api/aps", `{"id":"not-a-mac","secret":"` + secret + `"}`, "", 400, api.ErrorCodeInvalid, "id"},
 		{http.MethodPost, "/api/aps", `{"id":"02-aa-00-00-00-09","secret":"short"}`, "", 400, api.ErrorCodeInvalid, "secret"},
-		{http.MethodPost, "/api/aps", `{"id":"02-aa-00-00-00-09","secret":"` + secret + `","management_ip":"nope"}`, "", 400, api.ErrorCodeInvalid, "management_ip"},
 		{http.MethodPost, "/api/aps", `{"id":"02-aa-00-00-00-09","secret":"` + secret + `","site_id":"zzz"}`, "", 404, api.ErrorCodeNotFound, "site_id"},
 		{http.MethodPost, "/api/aps", `{"id":"02-aa-00-00-00-09","secret":"` + secret + `"}{}`, "", 400, api.ErrorCodeInvalid, ""},
 		// AP edit and move (aps.go)
 		{http.MethodPut, "/api/aps/ap-a", `{}`, "", 400, api.ErrorCodeInvalid, ""},
-		{http.MethodPut, "/api/aps/ap-a", `{"management_ip":"nope"}`, "", 400, api.ErrorCodeInvalid, "management_ip"},
+		{http.MethodPut, "/api/aps/ap-a", `{"bogus":"nope"}`, "", 400, api.ErrorCodeInvalid, "bogus"},
 		{http.MethodPut, "/api/aps/ap-a", `{"secret":"short"}`, "", 400, api.ErrorCodeInvalid, "secret"},
 		{http.MethodPut, "/api/aps/missing", `{"name":"x"}`, "", 404, api.ErrorCodeNotFound, ""},
 		{http.MethodPut, "/api/aps/ap-a/site", `{"site_id":"zzz"}`, "", 404, api.ErrorCodeNotFound, "site_id"},

@@ -9,7 +9,7 @@ import (
 
 func TestAssociatedClientsFollowLiveAPStats(t *testing.T) {
 	server, err := NewServer(Options{
-		AllowedIP: "127.0.0.1", ID: "02-aa-00-00-00-03",
+		ID:      "02-aa-00-00-00-03",
 		CertDER: []byte{1}, Config: []byte(`{"Timestamp":1,"WLANs":[]}`),
 	})
 	if err != nil {

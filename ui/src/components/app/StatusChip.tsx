@@ -16,7 +16,6 @@ export const apStatusMeta: Record<APStatus, { label: string; tone: Tone }> = {
   offline: { label: 'Offline', tone: 'idle' },
   never_connected: { label: 'Never connected', tone: 'idle' },
   auth_failing: { label: 'Auth failing', tone: 'crit' },
-  source_mismatch: { label: 'Source mismatch', tone: 'crit' },
   config_error: { label: 'Config error', tone: 'crit' },
 }
 
@@ -40,7 +39,6 @@ export const pushStateMeta: Record<PushState, { label: string; tone: Tone }> = {
 
 export const pendingReasonMeta: Record<PendingReason, { label: string; tone: Tone }> = {
   unregistered: { label: 'Not registered', tone: 'info' },
-  source_mismatch: { label: 'Source address differs', tone: 'warn' },
   auth_failed: { label: 'Secret does not match', tone: 'crit' },
 }
 

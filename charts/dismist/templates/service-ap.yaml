@@ -24,8 +24,8 @@ spec:
   {{- end }}
   {{- end }}
   {{- if or (eq .Values.apService.type "LoadBalancer") (eq .Values.apService.type "NodePort") }}
-  # Keep each AP's real source address: dismist shows it, checks it against
-  # an AP's optional source pin and answers AP DNS only for registered APs.
+  # Keep each AP's real source address: dismist shows it, and AP DNS answers
+  # only the sources in controller.dnsAllow.
   externalTrafficPolicy: {{ .Values.apService.externalTrafficPolicy }}
   {{- end }}
   selector:

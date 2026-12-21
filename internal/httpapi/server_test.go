@@ -35,7 +35,7 @@ func apiFixture(t *testing.T, allowedHosts ...string) (http.Handler, *model.Stor
 	}
 	base := []byte(`{"ID":"ap-1","Timestamp":1,"WLANs":[{"ID":"old","SSID":"OLD","Enabled":true,"Vlans":["1"],"Auth":{"Type":"psk","PSK":"example-passphrase-04"}}]}`)
 	control, err := controller.NewServer(controller.Options{
-		AllowedIP: "127.0.0.1", ID: "ap-1", CertDER: []byte{1},
+		ID: "ap-1", CertDER: []byte{1},
 		Config: base, ServerName: "lab", Revision: 1,
 	})
 	if err != nil {
@@ -172,7 +172,7 @@ func TestNetworkEditPersistsThroughBoltRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := []byte(`{"ID":"ap-1","Timestamp":1,"WLANs":[{"ID":"old","SSID":"OLD","Enabled":true,"Vlans":["1"],"Auth":{"Type":"psk","PSK":"example-passphrase-04"}}]}`)
-	control, err := controller.NewServer(controller.Options{AllowedIP: "127.0.0.1", ID: "ap-1", CertDER: []byte{1}, Config: base})
+	control, err := controller.NewServer(controller.Options{ID: "ap-1", CertDER: []byte{1}, Config: base})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestSecondSiteNetworkDoesNotChangeBenchAP(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := []byte(`{"ID":"ap-1","Timestamp":1,"WLANs":[{"ID":"old","SSID":"OLD","Enabled":true,"Vlans":["1"],"Auth":{"Type":"psk","PSK":"example-passphrase-04"}}]}`)
-	control, err := controller.NewServer(controller.Options{AllowedIP: "127.0.0.1", ID: "ap-1", CertDER: []byte{1}, Config: base, Revision: 1})
+	control, err := controller.NewServer(controller.Options{ID: "ap-1", CertDER: []byte{1}, Config: base, Revision: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func TestSiteAdvancedPatchIsAppliedAndPreviewRedactsSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := []byte(`{"ID":"ap-1","Radio":{"Power":10},"WLANs":[{"ID":"old","SSID":"OLD","Vlans":["1"],"Auth":{"Type":"psk","PSK":"example-passphrase-04"}}]}`)
-	control, err := controller.NewServer(controller.Options{AllowedIP: "127.0.0.1", ID: "ap-1", CertDER: []byte{1}, Config: base, Revision: 1})
+	control, err := controller.NewServer(controller.Options{ID: "ap-1", CertDER: []byte{1}, Config: base, Revision: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

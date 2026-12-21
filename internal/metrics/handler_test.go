@@ -75,7 +75,7 @@ func fixture(t *testing.T) (model.StateStore, map[string]Session) {
 			{ID: "x\"\\\ny", Name: "Odd ID"},
 		},
 		APs: []model.APRecord{
-			{ID: "02-aa-00-00-00-01", Name: "Lounge AP", SiteID: "11111111-1111-4111-8111-111111111111", ManagementIP: "192.0.2.5", ConfigRevision: 7},
+			{ID: "02-aa-00-00-00-01", Name: "Lounge AP", SiteID: "11111111-1111-4111-8111-111111111111", ConfigRevision: 7},
 			{ID: "02-aa-00-00-00-02", Name: "Office AP", SiteID: "11111111-1111-4111-8111-111111111111", ConfigRevision: 9},
 			{ID: "02-aa-00-00-00-03", SiteID: "11111111-1111-4111-8111-111111111111", ConfigRevision: 3},
 			{ID: "02-aa-00-00-00-04", SiteID: "x\"\\\ny"},
@@ -320,18 +320,18 @@ func TestScrapeReportsRegisteredSitesAndAPsWithoutSensitiveData(t *testing.T) {
 	}
 	err = store.Update(func(state *model.State) error {
 		state.Sites = []model.Site{{ID: "site-a", Name: "Private Site"}, {ID: "site-b", Name: "Empty Site"}}
-		state.APs = []model.APRecord{{ID: "ap-a", SiteID: "site-a", ManagementIP: "192.0.2.5", SecretFile: "/private/secret", ConfigRevision: 7}}
+		state.APs = []model.APRecord{{ID: "ap-a", SiteID: "site-a", SecretFile: "/private/secret", ConfigRevision: 7}}
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	control, err := controller.NewServer(controller.Options{ID: "ap-a", AllowedIP: "192.0.2.5", CertDER: []byte{1}, Config: []byte(`{}`), Revision: 7})
+	control, err := controller.NewServer(controller.Options{ID: "ap-a", CertDER: []byte{1}, Config: []byte(`{}`), Revision: 7})
 	if err != nil {
 		t.Fatal(err)
 	}
 	manager := controller.NewManager()
-	if err := manager.Register("ap-a", "192.0.2.5", control); err != nil {
+	if err := manager.Register("ap-a", control); err != nil {
 		t.Fatal(err)
 	}
 	response := httptest.NewRecorder()

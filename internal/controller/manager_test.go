@@ -15,32 +15,22 @@ import (
 	"github.com/nicko170/dismist/internal/protocol"
 )
 
-func TestManagerRegistrationPinsAreOptional(t *testing.T) {
+func TestManagerRegistersAPsByID(t *testing.T) {
 	config := []byte(`{"WLANs":[]}`)
-	open, _ := NewServer(Options{ID: "ap-a", CertDER: []byte{1}, Config: config})
-	pinned, _ := NewServer(Options{AllowedIP: "127.0.0.2", ID: "ap-b", CertDER: []byte{1}, Config: config})
-	shared, _ := NewServer(Options{AllowedIP: "127.0.0.2", ID: "ap-c", CertDER: []byte{1}, Config: config})
+	first, _ := NewServer(Options{ID: "ap-a", CertDER: []byte{1}, Config: config})
+	second, _ := NewServer(Options{ID: "ap-b", CertDER: []byte{1}, Config: config})
 	manager := NewManager()
-	if err := manager.Register("ap-a", "", open); err != nil {
-		t.Fatalf("AP without a source pin rejected: %v", err)
-	}
-	if err := manager.Register("ap-b", "127.0.0.2", pinned); err != nil {
+	if err := manager.Register("ap-a", first); err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Register("ap-c", "127.0.0.2", shared); err != nil {
-		t.Fatalf("second AP sharing a source address rejected: %v", err)
+	if err := manager.Register("ap-b", second); err != nil {
+		t.Fatal(err)
 	}
-	if err := manager.Register("ap-b", "127.0.0.9", pinned); err == nil {
-		t.Fatal("registration address differing from the server's pin accepted")
-	}
-	if err := manager.Register("ap-b", "", pinned); err == nil {
-		t.Fatal("pinned server registered without its pin")
-	}
-	if err := manager.Register("ap-x", "", open); err == nil {
+	if err := manager.Register("ap-x", first); err == nil {
 		t.Fatal("server registered under another AP's ID")
 	}
-	if got, ok := manager.Server("ap-c"); !ok || got != shared {
-		t.Fatal("shared-address AP did not get its own control session")
+	if got, ok := manager.Server("ap-b"); !ok || got != second {
+		t.Fatal("AP did not get its own control session")
 	}
 	plain := httptest.NewRecorder()
 	manager.ServeHTTP(plain, httptest.NewRequest(http.MethodGet, "/ws", nil))
@@ -182,7 +172,7 @@ func TestManagerRoutesAPsBehindOneAddressByAuthenticatedID(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := manager.Register(ap.id, "", server); err != nil {
+		if err := manager.Register(ap.id, server); err != nil {
 			t.Fatal(err)
 		}
 		servers[ap.id] = server
@@ -235,29 +225,6 @@ func TestManagerRoutesAPsBehindOneAddressByAuthenticatedID(t *testing.T) {
 	}
 	if !servers[first.id].Status().Connected {
 		t.Fatal("reconnected AP reported disconnected")
-	}
-}
-
-func TestManagerEnforcesOptionalSourcePin(t *testing.T) {
-	manager := NewManager()
-	tlsServer := httptest.NewTLSServer(manager)
-	defer tlsServer.Close()
-	url := "wss" + strings.TrimPrefix(tlsServer.URL, "https") + "/ws"
-	cert := tlsServer.Certificate().Raw
-	ap := testAP{id: "aa-bb-cc-00-00-09"}
-	ap.secret[0] = 9
-	server, err := NewServer(Options{AllowedIP: "192.0.2.50", ID: ap.id, Secret: ap.secret, CertDER: cert, Config: []byte(`{}`)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := manager.Register(ap.id, "192.0.2.50", server); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ap.connect(t, url, cert); err == nil {
-		t.Fatal("pinned AP authenticated from another source address")
-	}
-	if server.Status().Connected {
-		t.Fatal("pinned AP marked connected")
 	}
 }
 

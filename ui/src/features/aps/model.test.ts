@@ -22,7 +22,6 @@ function ap(partial: Partial<APView>): APView {
     lan_ip: '192.0.2.21',
     remote_address: '198.51.100.7',
     behind_nat: true,
-    pinned_ip: '',
     has_secret: true,
     config_revision: 42,
     applied_revision: 42,

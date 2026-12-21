@@ -61,6 +61,11 @@ controller:
   trustedProxies: []
   # Resolver for the APs' other DNS questions.
   upstreamDNS: 1.1.1.1:53
+  # Sources AP DNS answers (-dns-allow): prefixes or addresses. Empty keeps
+  # dismistd's default, private networks (loopback, RFC 1918, 100.64.0.0/10,
+  # link-local, IPv6 ULA). With apService.exposeDNS the APs query from their
+  # public addresses, so list those here.
+  dnsAllow: []
   # Server name in the AP authentication reply. Empty keeps dismistd's default.
   serverName: ""
   # Key in privateSecret holding a custom AP config template. Empty uses the
@@ -104,11 +109,11 @@ service:
 
 # The AP-facing endpoint: WSS on TCP 443, plus AP DNS on UDP/TCP 53 if
 # exposeDNS is set (only for APs still resolving ep-terminator.mistsys.net
-# through dismist). Dismist identifies each AP by the ID it authenticates
-# with, so any number of APs can share one NAT address. externalTrafficPolicy
-# Local keeps each AP's real source address, which dismist shows as the AP's
-# public address, checks against an AP record's optional source pin
-# (management IP), and uses to answer AP DNS only for registered APs.
+# through dismist). Dismist identifies each AP by the ID and secret it
+# authenticates with, never by source address, so any number of APs can share
+# one NAT address. externalTrafficPolicy Local keeps each AP's real source
+# address, which dismist shows as the AP's public address and AP DNS checks
+# against controller.dnsAllow.
 apService:
   enabled: true
   type: LoadBalancer

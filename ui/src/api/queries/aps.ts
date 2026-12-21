@@ -55,7 +55,6 @@ export const apKeys = {
 
 const STATUSES: readonly APStatus[] = [
   'auth_failing',
-  'source_mismatch',
   'config_error',
   'never_connected',
   'offline',
@@ -99,7 +98,6 @@ export function normaliseAP(row: Record<string, unknown>): APView {
     lan_ip: lanIP,
     remote_address: remote,
     behind_nat: typeof row.behind_nat === 'boolean' ? row.behind_nat : Boolean(remote && lanIP && remote.split(':')[0] !== lanIP),
-    pinned_ip: str(row.pinned_ip, str(row.management_ip)),
     has_secret: Boolean(row.has_secret),
     config_revision: num(row.config_revision),
     applied_revision: num(row.applied_revision),

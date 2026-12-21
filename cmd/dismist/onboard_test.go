@@ -162,7 +162,7 @@ func (c *fakeController) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		c.secret = input.Secret
 		c.record = &api.APDetail{APView: api.APView{
-			ID: input.ID, Name: input.Name, SiteID: input.SiteID, PinnedIP: input.ManagementIP, HasSecret: true,
+			ID: input.ID, Name: input.Name, SiteID: input.SiteID, HasSecret: true,
 			Status: api.APStatusNeverConnected, ConfigRevision: 43, UpdatedRev: 1,
 		}, LocalFiles: input.LocalFiles}
 		c.reply(w, http.StatusCreated, api.MutationResponse[api.APView]{Revision: 43, Object: c.record.APView})
@@ -351,7 +351,7 @@ func TestOnboardFreshAPEndToEnd(t *testing.T) {
 		t.Fatalf("posts %d patches %d", len(posts), len(patches))
 	}
 	post := posts[0]
-	if post.ID != "02-aa-00-00-00-01" || post.Name != "Hallway" || post.SiteID != "site-home" || post.Secret != secretHex || post.ManagementIP != "" {
+	if post.ID != "02-aa-00-00-00-01" || post.Name != "Hallway" || post.SiteID != "site-home" || post.Secret != secretHex {
 		t.Fatalf("POST %+v", post)
 	}
 	if post.LocalFiles == nil || len(post.LocalFiles) != 0 {
@@ -636,15 +636,6 @@ func TestOnboardPreflightRefusals(t *testing.T) {
 		f.controller.scope = api.TokenScopeRead
 		requireExit(t, f.onboard("--site", "Home", "--name", "Hallway"), exitAPIError)
 	})
-	t.Run("DNS mode needs a pin", func(t *testing.T) {
-		f := newOnboardFixture(t)
-		f.controller.view.DNSMode = true
-		result := f.onboard("--site", "Home", "--name", "Hallway")
-		requireExit(t, result, exitPreflight)
-		if !strings.Contains(result.err.Error(), "--pin-ip") {
-			t.Fatal(result.err)
-		}
-	})
 	t.Run("unknown site", func(t *testing.T) {
 		f := newOnboardFixture(t)
 		result := f.onboard("--site", "Lab", "--name", "Hallway")
@@ -685,12 +676,25 @@ func TestOnboardPreflightRefusals(t *testing.T) {
 	})
 }
 
-func TestOnboardPinIPUsesTheSSHAddressAndSiteDefaultsToHome(t *testing.T) {
+func TestOnboardSiteDefaultsToHome(t *testing.T) {
 	f := newOnboardFixture(t)
-	requireExit(t, f.onboard("--name", "Hallway", "--pin-ip", "--no-reboot"), exitDone)
+	requireExit(t, f.onboard("--name", "Hallway", "--no-reboot"), exitDone)
 	_, posts, _ := f.controller.snapshot()
-	if posts[0].ManagementIP != "127.0.0.1" || posts[0].SiteID != "site-home" {
-		t.Fatalf("pin %q site %q", posts[0].ManagementIP, posts[0].SiteID)
+	if len(posts) != 1 || posts[0].SiteID != "site-home" {
+		t.Fatalf("posts %+v", posts)
+	}
+}
+
+// A controller in DNS mode answers every AP on a private network, so
+// onboarding there needs no source pin: APs are identified by their ID and
+// secret, and their address may change.
+func TestOnboardInDNSModeNeedsNoPin(t *testing.T) {
+	f := newOnboardFixture(t)
+	f.controller.view.DNSMode = true
+	requireExit(t, f.onboard("--site", "Home", "--name", "Hallway", "--no-reboot"), exitDone)
+	_, posts, _ := f.controller.snapshot()
+	if len(posts) != 1 || posts[0].ID != "02-aa-00-00-00-01" || posts[0].SiteID != "site-home" {
+		t.Fatalf("posts %+v", posts)
 	}
 }
 

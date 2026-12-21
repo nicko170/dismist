@@ -31,9 +31,9 @@ UI shows each AP's own LAN address (`lan_ip`, reported by the AP) and the
 address its session comes from (`remote_address`, the NAT's public address
 for an AP behind one).
 
-An AP record can optionally carry a **pinned source IP**. When it is set,
-Dismist only accepts that AP from that address. Leave it empty unless you use
-DNS mode (below), where it is required.
+Dismist identifies an AP by the ID and secret it authenticates with, never by
+the address it connects from, so an AP keeps working when its LAN address,
+NAT or WAN address changes.
 
 ## How the AP finds the controller
 
@@ -46,18 +46,16 @@ to point it at Dismist:
    bundle must contain the roots that issue the certificate the endpoint
    serves: the public roots for a public certificate (for Let's Encrypt, the
    ISRG roots), or `data/ca.crt` for the certificate `dismist init` creates.
-   Dismist's DNS server is not used and no pin is needed. The Helm chart
-   deployment works this way.
+   Dismist's DNS server is not used. The Helm chart deployment works this
+   way.
 2. **DNS mode (stock endpoint).** The AP keeps the stock
    `ep-terminator.mistsys.net` name, the AP management LAN uses dismistd as
    its DNS server, and dismistd answers that name with its own address. It
-   answers **only to pinned source addresses**, so in DNS mode every AP
-   record needs a pinned source IP: the address dismistd sees the AP's DNS
-   queries and WSS connection come from (after any NAT). An AP registered
-   without a pin in DNS mode never resolves the controller and never
-   connects. Several APs may share one pinned address. dismistd forwards the
-   AP's other DNS questions to `-upstream-dns` and refuses DNS from
-   addresses that are not pinned.
+   answers the sources in `-dns-allow`, by default private networks
+   (loopback, RFC 1918, 100.64.0.0/10, link-local and IPv6 ULA), forwards
+   their other DNS questions to `-upstream-dns`, and refuses every other
+   source. If the APs' queries reach dismistd from public addresses, list
+   those in `-dns-allow`.
 
 ## Before you start
 
@@ -92,7 +90,7 @@ the AP exactly as it was.
 
 1. **Controller.** Checks the token (admin scope), reads the AP endpoint and
    CA certificates from `GET /api/onboarding` and finds the site by ID or
-   name. In DNS mode it insists on `--pin-ip`.
+   name.
 2. **Preflight** over SSH: root (`id -u` is 0), firmware from
    `/etc/mist/version` (FIPS images are refused), boot config, root volume,
    the AP ID from `eth0`, and exactly one 32,768-byte EEPROM. The host key is
@@ -144,7 +142,6 @@ prints the plan without backing up, reading the secret or writing anything.
 | `--controller URL` | The controller, `https://HOST[:PORT]` (plain `http` only to a loopback address). |
 | `--token-file FILE` | The admin-scope API token. |
 | `--site NAME\|ID`, `--name NAME` | Where to register the AP (default `Home`) and what to call it. |
-| `--pin-ip` | Pin the AP to the address SSH reached it at (required in DNS mode only). |
 | `--backup-dir DIR` | Backup root (default `~/.local/share/dismist/backups`). |
 | `--no-reboot` | Install and register but leave the reboot to you. |
 | `--remove-local-files` | Move `local_*` files aside on the AP. |
@@ -182,8 +179,7 @@ earlier reason that the AP has not reported yet is left in place).
 **Add an AP** (in the sidebar, or More on a phone) has four cards:
 
 1. **Waiting to be adopted.** APs that said hello but are not served: new
-   IDs, and registered APs whose attempts fail authentication or come from
-   the wrong pinned address. Each row shows the ID, model, serial, firmware,
+   IDs, and registered APs whose attempts fail authentication. Each row shows the ID, model, serial, firmware,
    the LAN address the AP reports and the public address it connects from.
    Two APs behind one NAT share the public address; the LAN address and
    serial tell them apart. **Adopt** opens the Register form with the ID
@@ -200,8 +196,7 @@ earlier reason that the AP has not reported yet is left in place).
 
 The **Register** form takes the AP ID in any MAC spelling (it shows the
 dashed form it will save), a name, the site, the secret (paste hex or
-base64, or upload `secret.bin`; it must be exactly 32 bytes) and an optional
-pinned source IP (required only in DNS mode). There is no model field: the
+base64, or upload `secret.bin`; it must be exactly 32 bytes). There is no model field: the
 AP reports it. After **Register** the page becomes the **Verify** panel
 (`/onboard/register?step=verify&id=<id>`, so a refresh or a shared link
 keeps it), which follows the AP live: waiting for hello → authenticated
@@ -220,22 +215,21 @@ and CA bundle.
   shows TLS and authentication errors.
 - The AP appears under **Waiting to be adopted** with reason *Not
   registered*: register that ID, or fix a typo in the one you registered.
-  *Source mismatch*: the AP's pinned source IP does not match; correct or
-  clear the pin. *Auth failed*: the stored secret does not match the AP's
+  *Auth failed*: the stored secret does not match the AP's
   EEPROM; upload it again from that AP's backup.
 - dismistd logs `AP <id> authenticated from <address>` for each AP that
   authenticates, and `unregistered AP "<id>" ... connected from <address>`
   (at most once per ID per interval) for an ID it has no record for.
-- In DNS mode, check the pin first: without one, the AP cannot resolve the
-  controller.
+- In DNS mode, check that the AP's DNS queries come from an address in
+  `-dns-allow`: dismistd refuses every other source, and the AP then cannot
+  resolve the controller.
 
 ## A second AP behind the same NAT
 
 Nothing special is needed with a custom endpoint: both APs reach the
 endpoint from the same public address and Dismist tells them apart by their
-authenticated IDs. Onboard the second AP into the same site with the CLI and
-leave both pins empty. In DNS mode, pin both APs; they may share the same
-pinned address.
+authenticated IDs. Onboard the second AP into the same site with the CLI.
+DNS mode needs nothing extra either.
 
 The second AP takes the site's radio settings. Until the channel planner
 assigns channels (RF › Plan), a site whose radio settings name static

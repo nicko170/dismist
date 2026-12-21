@@ -252,12 +252,11 @@ func (c *controllerClient) getAP(ctx context.Context, id string) (*api.APDetail,
 // has looked, and "none found" ([]) must not read as "never checked" (null,
 // design §4.9 APDetail.local_files).
 type apCreate struct {
-	ID           string              `json:"id"`
-	Name         string              `json:"name"`
-	SiteID       string              `json:"site_id"`
-	Secret       string              `json:"secret"`
-	ManagementIP string              `json:"management_ip,omitempty"`
-	LocalFiles   []api.LocalFileView `json:"local_files"`
+	ID         string              `json:"id"`
+	Name       string              `json:"name"`
+	SiteID     string              `json:"site_id"`
+	Secret     string              `json:"secret"`
+	LocalFiles []api.LocalFileView `json:"local_files"`
 }
 
 func (c *controllerClient) createAP(ctx context.Context, input apCreate) error {
@@ -270,11 +269,10 @@ func (c *controllerClient) createAP(ctx context.Context, input apCreate) error {
 // apPatch is the PATCH /api/aps/$id body the CLI sends (design §4.8 merge
 // patch: absent fields are unchanged, the write-only secret is set by value).
 type apPatch struct {
-	Name         *string              `json:"name,omitempty"`
-	SiteID       *string              `json:"site_id,omitempty"`
-	ManagementIP *string              `json:"management_ip,omitempty"`
-	Secret       string               `json:"secret,omitempty"`
-	LocalFiles   *[]api.LocalFileView `json:"local_files,omitempty"`
+	Name       *string              `json:"name,omitempty"`
+	SiteID     *string              `json:"site_id,omitempty"`
+	Secret     string               `json:"secret,omitempty"`
+	LocalFiles *[]api.LocalFileView `json:"local_files,omitempty"`
 }
 
 func (c *controllerClient) patchAP(ctx context.Context, id string, rev uint64, patch apPatch) error {
@@ -288,9 +286,7 @@ type registration struct {
 	SiteID string
 	// Secret is the 32-byte EEPROM secret; it is sent as hex and never
 	// printed.
-	Secret []byte
-	// PinnedIP is the source pin to set, "" to leave the pin alone.
-	PinnedIP   string
+	Secret     []byte
 	LocalFiles []api.LocalFileView
 }
 
@@ -309,7 +305,7 @@ func upsertAP(ctx context.Context, client *controllerClient, reg registration, o
 			return "", err
 		}
 		if current == nil {
-			err = client.createAP(ctx, apCreate{ID: reg.ID, Name: reg.Name, SiteID: reg.SiteID, Secret: secret, ManagementIP: reg.PinnedIP, LocalFiles: localFiles})
+			err = client.createAP(ctx, apCreate{ID: reg.ID, Name: reg.Name, SiteID: reg.SiteID, Secret: secret, LocalFiles: localFiles})
 			if err != nil && attempt == 0 && isAPIStatus(err, http.StatusConflict, "") {
 				fmt.Fprintf(out, "Registration: %s was registered meanwhile; reading it again\n", reg.ID)
 				continue
@@ -328,10 +324,6 @@ func upsertAP(ctx context.Context, client *controllerClient, reg registration, o
 		if reg.SiteID != "" && current.SiteID != reg.SiteID {
 			patch.SiteID = &reg.SiteID
 			changes = append(changes, fmt.Sprintf("site %s → %s", orNone(current.SiteID), reg.SiteID))
-		}
-		if reg.PinnedIP != "" && current.PinnedIP != reg.PinnedIP {
-			patch.ManagementIP = &reg.PinnedIP
-			changes = append(changes, fmt.Sprintf("pinned source IP %s → %s", orNone(current.PinnedIP), reg.PinnedIP))
 		}
 		err = client.patchAP(ctx, reg.ID, current.UpdatedRev, patch)
 		if err != nil && attempt == 0 && isAPIStatus(err, http.StatusConflict, "stale") {

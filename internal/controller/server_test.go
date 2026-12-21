@@ -20,7 +20,7 @@ import (
 func TestNewerAPConfigWinsOutOfOrderDelivery(t *testing.T) {
 	first := []byte(`{"Timestamp":1,"Name":"first"}`)
 	second := []byte(`{"Timestamp":2,"Name":"second"}`)
-	server, err := NewServer(Options{AllowedIP: "127.0.0.1", ID: "ap-a", CertDER: []byte{1}, Config: first, Revision: 1})
+	server, err := NewServer(Options{ID: "ap-a", CertDER: []byte{1}, Config: first, Revision: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestWSSAuthenticatesAndDeliversLabConfig(t *testing.T) {
 	defer tlsServer.Close()
 	var err error
 	handler, err = NewServer(Options{
-		AllowedIP: "127.0.0.1", ID: "ap-1", Secret: a.Secret,
+		ID: "ap-1", Secret: a.Secret,
 		CertDER: tlsServer.Certificate().Raw, Config: config, ServerName: "example-controller", Revision: 7,
 		OnTelemetry:        func(body []byte) { capturedTelemetry <- body },
 		OnAPFrame:          func(message protocol.Message) { capturedFrames <- message },

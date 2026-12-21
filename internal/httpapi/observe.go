@@ -382,7 +382,6 @@ type obsCounters struct {
 	Connections      uint64            `json:"connections"`
 	Disconnects      uint64            `json:"disconnects"`
 	AuthFailures     map[string]uint64 `json:"auth_failures"`
-	SourceMismatches uint64            `json:"source_mismatches"`
 	ConfigRejections uint64            `json:"config_rejections"`
 	CompileErrors    uint64            `json:"compile_errors"`
 }
@@ -394,7 +393,6 @@ type apObs struct {
 	telemetry obsTelemetry
 	counters  obsCounters
 	features  map[string]bool
-	pinnedIP  string
 }
 
 // mirror decodes value's JSON into target. A failure leaves target zero
@@ -420,7 +418,6 @@ func observeControl(control *controller.Server) apObs {
 	mirror(control.TelemetrySnapshot(), &obs.telemetry)
 	mirror(control.Counters(), &obs.counters)
 	obs.features = control.Features().Map()
-	obs.pinnedIP = control.AllowedManagementIP()
 	return obs
 }
 

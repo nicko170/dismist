@@ -166,13 +166,14 @@ can import it **once when creating a new database**; ordinary onboarding
 does not need that file. See [AP onboarding](onboarding.md).
 
 Point the AP management LAN's DNS setting at the controller IP. The
-controller answers `ep-terminator.mistsys.net` only for the management
-addresses of registered APs and forwards their other DNS queries. The AP then
-connects over WSS. Dismist identifies the AP by the ID it authenticates with,
-so several APs may connect through one NAT address. An AP record's management
-IP is optional: when set, it pins the AP to that source address and lets it
-use AP DNS, so a routed network or NAT on that path must preserve the
-address, or the record must use the translated one.
+controller answers `ep-terminator.mistsys.net` for sources in `-dns-allow`
+(default `private`: loopback, RFC 1918, 100.64.0.0/10, link-local and IPv6
+ULA) and forwards their other DNS queries; it refuses every other source, so
+it is never an open resolver. If the APs' queries reach it from public
+addresses, list those in `-dns-allow`. The AP then connects over WSS.
+Dismist identifies the AP by the ID and secret it authenticates with, never
+by its source address, so several APs may connect through one NAT address
+and an AP keeps working when that address changes.
 
 ## Running under systemd
 
@@ -201,9 +202,9 @@ For a manual launch, use the same explicit paths:
 The program reports missing certificate paths at startup. An AP without a
 secret stays inactive, with a log line, until its secret is uploaded; the
 other APs are unaffected.
-Use `-ap-id` and `-ap-ip` only to preserve a legacy AP record that lacks a
-management address, and `-server-name` to change the AP authentication reply
-name for a known firmware requirement.
+`-ap-id` names the default AP for the UI and legacy AP records; `-ap-ip` is
+still accepted from old command lines and ignored. Use `-server-name` to
+change the AP authentication reply name for a known firmware requirement.
 
 ## Backup and restore
 

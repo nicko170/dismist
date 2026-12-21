@@ -23,7 +23,7 @@ func TestClientActivityExcludesAPManagementIdentity(t *testing.T) {
 }
 
 func TestTopicsArrayEventsReachControllerClientActivity(t *testing.T) {
-	server, err := NewServer(Options{AllowedIP: "127.0.0.1", ID: "ap-fixture", CertDER: []byte{1}, Config: []byte(`{"Timestamp":1}`)})
+	server, err := NewServer(Options{ID: "ap-fixture", CertDER: []byte{1}, Config: []byte(`{"Timestamp":1}`)})
 	if err != nil {
 		t.Fatal(err)
 	}

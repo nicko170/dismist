@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"net"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -24,8 +23,7 @@ const (
 	unknownLogInterval = 10 * time.Minute
 )
 
-// ErrUnknownAP means the hello named an AP that isn't registered, or one
-// pinned to a different source address.
+// ErrUnknownAP means the hello named an AP that isn't registered.
 var ErrUnknownAP = errors.New("AP not registered")
 
 // Manager routes AP connections to their control sessions by the AP ID in
@@ -87,17 +85,11 @@ func (m *Manager) Pending() []PendingAP { return m.pending.list() }
 // can poll it cheaply and send a pending event only on change.
 func (m *Manager) PendingRevision() uint64 { return m.pending.currentRevision() }
 
-// Register installs an AP's control session. address is the optional source
-// pin and must match the server's own; empty accepts the AP from anywhere.
-func (m *Manager) Register(id, address string, server *Server) error {
+// Register installs an AP's control session. An AP is identified by its
+// authenticated hello ID and secret alone, never by its source address: NAT
+// and WAN addresses change, and the AP must keep working when they do.
+func (m *Manager) Register(id string, server *Server) error {
 	if id == "" || server == nil || server.auth.ID != id {
-		return errors.New("invalid AP registration")
-	}
-	if address == "" {
-		if server.allowedIP != nil {
-			return errors.New("invalid AP registration")
-		}
-	} else if ip := net.ParseIP(address); ip == nil || !server.allowedIP.Equal(ip) {
 		return errors.New("invalid AP registration")
 	}
 	m.mu.Lock()
@@ -211,15 +203,10 @@ func (m *Manager) route(conn *websocket.Conn, remoteAddr string) (routedConn, er
 			m.mu.RLock()
 			server := m.byID[hello.ID]
 			m.mu.RUnlock()
-			if server == nil || !server.acceptsSource(remoteAddr) {
+			if server == nil {
 				m.countRoute(RouteUnknownAP)
-				reason := PendingUnregistered
-				if server != nil {
-					server.countSourceMismatch(remoteAddr)
-					reason = PendingSourceMismatch
-				}
-				m.logUnknown(hello, remoteAddr, server != nil)
-				m.recordPending(hello, message.Body, remoteAddr, reason)
+				m.logUnknown(hello, remoteAddr)
+				m.recordPending(hello, message.Body, remoteAddr, PendingUnregistered)
 				return routedConn{}, ErrUnknownAP
 			}
 			m.countRoute(RouteRouted)
@@ -246,7 +233,7 @@ func (m *Manager) recordPending(hello Hello, body []byte, remoteAddr, reason str
 
 // logUnknown records an unregistered AP's ID so an operator can register it,
 // at most once per ID and interval. The ID is unauthenticated at this point.
-func (m *Manager) logUnknown(hello Hello, remoteAddr string, pinned bool) {
+func (m *Manager) logUnknown(hello Hello, remoteAddr string) {
 	key := cleanHelloString(hello.ID, maxHelloID)
 	now := time.Now()
 	m.mu.Lock()
@@ -259,10 +246,6 @@ func (m *Manager) logUnknown(hello Hello, remoteAddr string, pinned bool) {
 	}
 	m.unknownSeen[key] = now
 	m.mu.Unlock()
-	if pinned {
-		log.Printf("AP %q connected from %s, which isn't its registered source address", key, remoteAddr)
-		return
-	}
 	log.Printf("unregistered AP %q (model %q, firmware %q) connected from %s", key,
 		cleanHelloString(hello.Model, maxHelloString), cleanHelloString(hello.Firmware, maxHelloString), remoteAddr)
 }

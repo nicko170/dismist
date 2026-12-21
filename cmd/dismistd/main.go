@@ -33,7 +33,8 @@ import (
 func main() {
 	dnsListen := flag.String("dns-listen", "0.0.0.0:53", "AP DNS UDP/TCP listen address")
 	wsListen := flag.String("ws-listen", "0.0.0.0:443", "AP WSS listen address")
-	apIP := flag.String("ap-ip", "", "management IP fallback for -ap-id (legacy AP records)")
+	apIP := flag.String("ap-ip", "", "deprecated and ignored: APs are identified by their authenticated ID, never by source address")
+	dnsAllow := flag.String("dns-allow", "private", "sources AP-scoped DNS answers: comma-separated prefixes or addresses; \"private\" is loopback, RFC 1918, 100.64.0.0/10, link-local and IPv6 ULA")
 	apID := flag.String("ap-id", "", "default AP ID for the UI and legacy AP records")
 	controllerIP := flag.String("controller-ip", "", "IPv4 address advertised by AP DNS (auto-detected when one usable address exists)")
 	upstream := flag.String("upstream-dns", "1.1.1.1:53", "upstream DNS resolver")
@@ -109,6 +110,13 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("AP DNS advertises controller address %s", advertisedIP)
+	dnsAllowed, err := dnsserver.ParseAllow(*dnsAllow)
+	if err != nil {
+		log.Fatalf("-dns-allow: %v", err)
+	}
+	if *apIP != "" {
+		log.Printf("-ap-ip %s is ignored: APs are identified by their authenticated ID and accepted from any address", *apIP)
+	}
 	proxyPrefixes, err := proxytrust.ParsePrefixes(*trustedProxies)
 	if err != nil {
 		log.Fatalf("-trusted-proxies: %v", err)
@@ -235,7 +243,7 @@ func main() {
 		events.Run(eventsCtx)
 	}()
 	registryConfig := registryOptions{
-		DefaultID: *apID, DefaultIP: *apIP, Base: base,
+		Base:    base,
 		CertDER: certificate.Certificate[0], ServerName: *serverName,
 		OnTelemetry: captureTelemetry, OnAPFrame: captureAPFrame,
 		MutationLock:       mutationLock,
@@ -274,7 +282,7 @@ func main() {
 		PushMode: func(ap model.APRecord) string { return ap.PushMode },
 		OnScan:   storeScan(store, siteOf),
 	}
-	manager, addresses, err := prepareAPs(withSecrets(state), registryConfig)
+	manager, err := prepareAPs(withSecrets(state), registryConfig)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -286,11 +294,11 @@ func main() {
 			}
 		}
 	}
-	resolver, err := newAPDNSResolver(addresses, "ep-terminator.mistsys.net", advertisedIP, *upstream)
+	resolver, err := dnsserver.NewResolver(dnsAllowed, "ep-terminator.mistsys.net", advertisedIP, *upstream)
 	if err != nil {
 		log.Fatal(err)
 	}
-	registry := newAPRegistry(manager, resolver, registryConfig, state)
+	registry := newAPRegistry(manager, registryConfig, state)
 	service, err := dnsserver.Start(*dnsListen, instruments.DNS(resolver))
 	if err != nil {
 		log.Fatal(err)

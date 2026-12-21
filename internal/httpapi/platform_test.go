@@ -34,12 +34,12 @@ func platformFixture(t *testing.T) (*Server, *model.BoltStore, *controller.Serve
 		t.Fatal(err)
 	}
 	base := []byte(`{"SiteID":"template-site","WLANs":[{"Auth":{"Type":"psk","PSK":"example-passphrase-16"}}]}`)
-	control, err := controller.NewServer(controller.Options{AllowedIP: "127.0.0.1", ID: "ap-a", CertDER: []byte{1}, Config: base, Revision: 1})
+	control, err := controller.NewServer(controller.Options{ID: "ap-a", CertDER: []byte{1}, Config: base, Revision: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	manager := controller.NewManager()
-	if err := manager.Register("ap-a", "127.0.0.1", control); err != nil {
+	if err := manager.Register("ap-a", control); err != nil {
 		t.Fatal(err)
 	}
 	return NewWithManager(store, manager, base, "ap-a", "*"), store, control
@@ -274,7 +274,7 @@ func TestRegisterAPStoresPrivateRecordAndReturnsRedactedView(t *testing.T) {
 	handler, store, _ := platformFixture(t)
 	secretBytes := bytes.Repeat([]byte{7}, 32)
 	secret := hex.EncodeToString(secretBytes)
-	input, _ := json.Marshal(map[string]string{"id": "02:AA:00:00:00:06", "name": "Office AP", "model": "AP33", "management_ip": "192.0.2.10", "site_id": "b", "secret": secret})
+	input, _ := json.Marshal(map[string]string{"id": "02:AA:00:00:00:06", "name": "Office AP", "model": "AP33", "site_id": "b", "secret": secret})
 	response := request(t, handler, http.MethodPost, "/api/aps", string(input))
 	if response.Code != http.StatusCreated || bytes.Contains(response.Body.Bytes(), []byte(secret)) || bytes.Contains(response.Body.Bytes(), []byte(base64.StdEncoding.EncodeToString(secretBytes))) || !bytes.Contains(response.Body.Bytes(), []byte(`"config_revision":2`)) {
 		t.Fatalf("registration response: %d %s", response.Code, response.Body.String())
@@ -288,16 +288,10 @@ func TestRegisterAPStoresPrivateRecordAndReturnsRedactedView(t *testing.T) {
 		bytes.Contains(listed.Body.Bytes(), []byte(base64.StdEncoding.EncodeToString(secretBytes))) || !bytes.Contains(listed.Body.Bytes(), []byte(`"has_secret":true`)) {
 		t.Fatalf("AP list leaked the secret or lacks has_secret: %d %s", listed.Code, listed.Body.String())
 	}
-	body, _ := json.Marshal(map[string]string{"id": "02-aa-00-00-00-06", "management_ip": "192.0.2.11", "site_id": "b", "secret": secret})
+	body, _ := json.Marshal(map[string]string{"id": "02-aa-00-00-00-06", "site_id": "b", "secret": secret})
 	duplicate := request(t, handler, http.MethodPost, "/api/aps", string(body))
 	if duplicate.Code != http.StatusConflict || store.Snapshot().Revision != state.Revision {
 		t.Fatalf("duplicate AP ID accepted: %d %s", duplicate.Code, duplicate.Body.String())
-	}
-	// APs are identified by ID, so a second AP may share another's address
-	// (several APs behind one NAT).
-	body, _ = json.Marshal(map[string]string{"id": "02-aa-00-00-00-05", "management_ip": "192.0.2.10", "site_id": "b", "secret": secret})
-	if shared := request(t, handler, http.MethodPost, "/api/aps", string(body)); shared.Code != http.StatusCreated {
-		t.Fatalf("AP sharing an address rejected: %d %s", shared.Code, shared.Body.String())
 	}
 }
 
@@ -307,10 +301,9 @@ func TestRegisterAPRejectsDuplicateOrInvalidInputs(t *testing.T) {
 	secret := hex.EncodeToString(secretBytes)
 	before := store.Snapshot().Revision
 	for _, input := range []map[string]string{
-		{"id": "invalid", "management_ip": "192.0.2.10", "site_id": "b", "secret": secret},
-		{"id": "02-aa-00-00-00-06", "management_ip": "invalid", "site_id": "b", "secret": secret},
-		{"id": "02-aa-00-00-00-06", "management_ip": "192.0.2.10", "site_id": "missing", "secret": secret},
-		{"id": "ap-a", "management_ip": "192.0.2.10", "site_id": "b", "secret": secret},
+		{"id": "invalid", "site_id": "b", "secret": secret},
+		{"id": "02-aa-00-00-00-06", "site_id": "missing", "secret": secret},
+		{"id": "ap-a", "site_id": "b", "secret": secret},
 	} {
 		body, _ := json.Marshal(input)
 		response := request(t, handler, http.MethodPost, "/api/aps", string(body))
@@ -344,7 +337,7 @@ func TestRegisterAPRejectsShortPrivateSecretWithoutChangingDatabase(t *testing.T
 	secretBytes := bytes.Repeat([]byte{7}, 31)
 	secret := hex.EncodeToString(secretBytes)
 	before := store.Snapshot()
-	body, _ := json.Marshal(map[string]string{"id": "02-aa-00-00-00-06", "management_ip": "192.0.2.10", "site_id": "b", "secret": secret})
+	body, _ := json.Marshal(map[string]string{"id": "02-aa-00-00-00-06", "site_id": "b", "secret": secret})
 	response := request(t, handler, http.MethodPost, "/api/aps", string(body))
 	if response.Code != http.StatusBadRequest || !bytes.Contains(response.Body.Bytes(), []byte("exactly 32 bytes")) {
 		t.Fatalf("short secret accepted or unclear error: %d %s", response.Code, response.Body.String())
@@ -355,11 +348,10 @@ func TestRegisterAPRejectsShortPrivateSecretWithoutChangingDatabase(t *testing.T
 	}
 }
 
-func TestAPInventoryUsesControllerIPAndLiveFirmwarePreference(t *testing.T) {
+func TestAPInventoryPrefersLiveFirmware(t *testing.T) {
 	handler, _, _ := platformFixture(t)
-	response := request(t, handler, http.MethodGet, "/api/aps", "")
-	if response.Code != http.StatusOK || !bytes.Contains(response.Body.Bytes(), []byte(`"management_ip":"127.0.0.1"`)) {
-		t.Fatalf("legacy AP controller IP missing: %d %s", response.Code, response.Body.String())
+	if response := request(t, handler, http.MethodGet, "/api/aps", ""); response.Code != http.StatusOK {
+		t.Fatalf("AP inventory: %d %s", response.Code, response.Body.String())
 	}
 	if got := firstNonEmpty("live-firmware", "stored-firmware"); got != "live-firmware" {
 		t.Fatalf("stale firmware won: %q", got)
@@ -376,13 +368,13 @@ func TestEditAPFieldsRebuildsOnlyItsConfigAndRedactsSecretPath(t *testing.T) {
 	}
 	secretBytes := bytes.Repeat([]byte{9}, 32)
 	secret := hex.EncodeToString(secretBytes)
-	body, _ := json.Marshal(map[string]string{"name": "Renamed", "model": "AP34", "management_ip": "192.0.2.25", "secret": secret})
+	body, _ := json.Marshal(map[string]string{"name": "Renamed", "model": "AP34", "secret": secret})
 	response := request(t, handler, http.MethodPut, "/api/aps/ap-a", string(body))
-	if response.Code != http.StatusOK || bytes.Contains(response.Body.Bytes(), []byte(secret)) || !bytes.Contains(response.Body.Bytes(), []byte(`"management_ip":"192.0.2.25"`)) {
+	if response.Code != http.StatusOK || bytes.Contains(response.Body.Bytes(), []byte(secret)) {
 		t.Fatalf("AP edit: %d %s", response.Code, response.Body.String())
 	}
 	state := store.Snapshot()
-	if state.APs[0].Name != "Renamed" || state.APs[0].Model != "AP34" || state.APs[0].ManagementIP != "192.0.2.25" || !bytes.Equal(state.APs[0].Secret, secretBytes) || state.APs[0].ConfigRevision != state.Revision || state.APs[1].ConfigRevision != 2 {
+	if state.APs[0].Name != "Renamed" || state.APs[0].Model != "AP34" || !bytes.Equal(state.APs[0].Secret, secretBytes) || state.APs[0].ConfigRevision != state.Revision || state.APs[1].ConfigRevision != 2 {
 		t.Fatalf("AP edit state: %+v", state.APs)
 	}
 	config, revision := control.ConfigSnapshot()
@@ -404,26 +396,21 @@ func TestEditAPRejectsInvalidBindingsWithoutChangingState(t *testing.T) {
 	handler, store, _ := platformFixture(t)
 	secretBytes := bytes.Repeat([]byte{4}, 31)
 	secret := hex.EncodeToString(secretBytes)
-	otherIP := "192.0.2.40"
 	if err := store.Update(func(state *model.State) error {
-		state.APs = append(state.APs, model.APRecord{ID: "ap-b", SiteID: "b", SecretFile: "other-secret", ManagementIP: otherIP})
+		state.APs = append(state.APs, model.APRecord{ID: "ap-b", SiteID: "b", SecretFile: "other-secret"})
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	before := store.Snapshot()
 	for _, input := range []map[string]string{
-		{"management_ip": "invalid"}, {"secret": secret},
+		{"secret": secret},
 	} {
 		body, _ := json.Marshal(input)
 		response := request(t, handler, http.MethodPut, "/api/aps/ap-a", string(body))
 		if response.Code < 400 || store.Snapshot().Revision != before.Revision {
 			t.Fatalf("invalid AP edit committed: %d %s", response.Code, body)
 		}
-	}
-	shared := request(t, handler, http.MethodPut, "/api/aps/ap-a", `{"management_ip":"`+otherIP+`"}`)
-	if shared.Code != http.StatusOK {
-		t.Fatalf("pinning an AP to a shared address rejected: %d %s", shared.Code, shared.Body.String())
 	}
 }
 
@@ -468,33 +455,40 @@ func TestAPNoOpEditReturnsPersistedRevision(t *testing.T) {
 	}
 }
 
-func TestRegisterAPWithSharedOrNoSourceAddress(t *testing.T) {
+// TestSourcePinIsGone: APs are identified by their authenticated hello ID
+// and secret, never by source address, so the API no longer takes a
+// management_ip pin on create or edit and no longer shows one.
+func TestSourcePinIsGone(t *testing.T) {
 	handler, store, _ := platformFixture(t)
-	secretBytes := bytes.Repeat([]byte{1}, 32)
-	secret := hex.EncodeToString(secretBytes)
+	secret := hex.EncodeToString(bytes.Repeat([]byte{1}, 32))
+	before := store.Snapshot()
 	body, _ := json.Marshal(map[string]string{"id": "02-aa-00-00-00-06", "management_ip": "127.0.0.1", "site_id": "b", "secret": secret})
-	if response := request(t, handler, http.MethodPost, "/api/aps", string(body)); response.Code != http.StatusCreated {
-		t.Fatalf("AP sharing the legacy AP's address rejected: %d %s", response.Code, response.Body.String())
+	created := request(t, handler, http.MethodPost, "/api/aps", string(body))
+	if created.Code != http.StatusBadRequest || !strings.Contains(created.Body.String(), `"management_ip":"unknown field"`) {
+		t.Fatalf("POST with a source pin: %d %s", created.Code, created.Body.String())
+	}
+	edited := request(t, handler, http.MethodPut, "/api/aps/ap-a", `{"management_ip":"192.0.2.25"}`)
+	if edited.Code != http.StatusBadRequest || !strings.Contains(edited.Body.String(), "management_ip") {
+		t.Fatalf("PUT with a source pin: %d %s", edited.Code, edited.Body.String())
+	}
+	if store.Snapshot().Revision != before.Revision {
+		t.Fatal("a refused source pin changed the state")
 	}
 	body, _ = json.Marshal(map[string]string{"id": "02-aa-00-00-00-07", "site_id": "b", "secret": secret})
 	response := request(t, handler, http.MethodPost, "/api/aps", string(body))
 	if response.Code != http.StatusCreated {
-		t.Fatalf("AP without a management IP rejected: %d %s", response.Code, response.Body.String())
+		t.Fatalf("AP registration: %d %s", response.Code, response.Body.String())
 	}
-	var created struct {
+	var view struct {
 		AP map[string]any `json:"ap"`
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil || created.AP["management_ip"] != "" {
-		t.Fatalf("unpinned AP view: %s %v", response.Body.String(), err)
+	if err := json.Unmarshal(response.Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
 	}
-	for _, ap := range store.Snapshot().APs {
-		if ap.ID == "02-aa-00-00-00-07" && ap.ManagementIP != "" {
-			t.Fatalf("unpinned AP stored with address %q", ap.ManagementIP)
+	for _, key := range []string{"management_ip", "pinned_ip"} {
+		if _, present := view.AP[key]; present {
+			t.Fatalf("AP view still has %s: %s", key, response.Body.String())
 		}
-	}
-	body, _ = json.Marshal(map[string]string{"id": "02-aa-00-00-00-08", "management_ip": "nope", "site_id": "b", "secret": secret})
-	if response := request(t, handler, http.MethodPost, "/api/aps", string(body)); response.Code != http.StatusBadRequest {
-		t.Fatalf("invalid management IP accepted: %d", response.Code)
 	}
 }
 

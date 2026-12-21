@@ -15,12 +15,17 @@ import (
 const SecretSize = 32
 
 type APRecord struct {
-	ID           string `json:"id"`
-	Name         string `json:"name,omitempty"`
-	SiteID       string `json:"site_id,omitempty"`
-	ManagementIP string `json:"management_ip,omitempty"`
-	Model        string `json:"model,omitempty"`
-	Firmware     string `json:"firmware,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name,omitempty"`
+	SiteID string `json:"site_id,omitempty"`
+	// LegacySourcePin is the source-address pin of releases before 1.1.0,
+	// stored as management_ip. Nothing reads it: an AP is identified by its
+	// authenticated hello ID and secret, never by where it connects from.
+	// The field stays so existing databases keep the same schema-1 legacy
+	// digest (a mismatch would demote a typed state to schema 1).
+	LegacySourcePin string `json:"management_ip,omitempty"`
+	Model           string `json:"model,omitempty"`
+	Firmware        string `json:"firmware,omitempty"`
 	// Secret is the AP's 32-byte EEPROM authentication secret. It lives in
 	// the private database and is never returned by the API.
 	Secret []byte `json:"secret,omitempty"`

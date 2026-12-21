@@ -51,8 +51,6 @@ export type APSettingsView = APDetail & {
   protocol_features: Record<string, boolean>
   /** When each feature last changed (optional; shown when present). */
   protocol_features_at?: Record<string, string>
-  /** The site's DNS mode makes the source pin required (§3.6 General). */
-  dns_mode?: boolean
 }
 
 const emptyRF: { [band in Band]: RadioOverride | null } = { '2.4': null, '5': null }
@@ -93,7 +91,6 @@ export function apSettingsQuery(apId: string) {
 export type APPatch = {
   name?: string
   site_id?: string
-  management_ip?: string
   secret?: string
   protocol_features?: Record<string, boolean>
   overrides?: {

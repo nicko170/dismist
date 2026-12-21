@@ -92,7 +92,7 @@ func LegacyDigest(key []byte, state State) string {
 		projection.APs = append(projection.APs, struct {
 			ID, Name, SiteID, ManagementIP string
 			Advanced                       json.RawMessage
-		}{ap.ID, ap.Name, ap.SiteID, ap.ManagementIP, compactRaw(ap.Advanced)})
+		}{ap.ID, ap.Name, ap.SiteID, ap.LegacySourcePin, compactRaw(ap.Advanced)})
 	}
 	networks := append([]Network(nil), state.Networks...)
 	sort.Slice(networks, func(i, j int) bool {

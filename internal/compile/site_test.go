@@ -87,7 +87,6 @@ func TestDismistOnlyEditsChangeNoConfigRevision(t *testing.T) {
 	}{
 		{"site rename", []string{"site-a"}, func(s *model.State) { s.Sites[0].Name = "Renamed" }},
 		{"site timezone", []string{"site-a"}, func(s *model.State) { s.Sites[0].Timezone = "Australia/Sydney" }},
-		{"AP pin", []string{"site-a"}, func(s *model.State) { s.APs[0].ManagementIP = "192.0.2.10" }},
 		{"AP secret", []string{"site-a"}, func(s *model.State) { s.APs[1].Secret = bytes.Repeat([]byte{0x22}, 32) }},
 		{"AP model and firmware", nil, func(s *model.State) { s.APs[2].Model = "AP33"; s.APs[2].Firmware = "apfw-example" }},
 		{"local files and features", nil, func(s *model.State) {

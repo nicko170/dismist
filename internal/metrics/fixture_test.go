@@ -70,7 +70,7 @@ func fixtureDetail() APDetail {
 
 func fixtureCounters() controller.Counters {
 	return controller.Counters{
-		Connections: 6, Disconnects: 5, ConfigDeliveries: 6, ConfigRejections: 1, SourceMismatches: 2,
+		Connections: 6, Disconnects: 5, ConfigDeliveries: 6, ConfigRejections: 1,
 		AuthFailures: map[string]uint64{controller.AuthStageHello: 1, controller.AuthStageProof: 3},
 		DecodeErrors: map[string]uint64{"hello": 1, "radio": 2, "Bad Section!": 1},
 		Frames:       map[string]uint64{"ep-telemetry": 357, "ping": 10, "other": 1},

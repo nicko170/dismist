@@ -16,8 +16,6 @@ import (
 )
 
 type registryOptions struct {
-	DefaultID          string
-	DefaultIP          string
 	Base               []byte
 	CertDER            []byte
 	ServerName         string
@@ -91,12 +89,11 @@ var errNoSecret = errors.New("AP has no secret; upload it in the UI")
 // last delivered config (or no config when it never received one), and an
 // AP whose session cannot be built is logged and skipped. The error is
 // only for options every AP shares.
-func prepareAPs(state model.State, options registryOptions) (*controller.Manager, []string, error) {
+func prepareAPs(state model.State, options registryOptions) (*controller.Manager, error) {
 	if err := controller.CheckUDPProbe(options.UDPProbeAddress, options.UDPProbeAAD, options.UDPProbeSendTest, options.UDPProbeRekeyDelay); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	manager := controller.NewManager()
-	addresses := make([]string, 0, len(state.APs))
 	records := make(map[string]model.APRecord, len(state.APs))
 	for _, ap := range state.APs {
 		records[ap.ID] = ap
@@ -115,25 +112,12 @@ func prepareAPs(state model.State, options registryOptions) (*controller.Manager
 		if server == nil {
 			continue
 		}
-		address := bindingAddress(ap, options)
-		if err := manager.Register(ap.ID, address, server); err != nil {
+		if err := manager.Register(ap.ID, server); err != nil {
 			log.Printf("AP %s is not served: %v", ap.ID, err)
 			continue
 		}
-		if address != "" {
-			addresses = append(addresses, address)
-		}
 	}
-	return manager, addresses, nil
-}
-
-// bindingAddress is the AP's optional source pin: its management IP, or
-// the -ap-ip fallback for the -ap-id AP.
-func bindingAddress(ap model.APRecord, options registryOptions) string {
-	if ap.ManagementIP == "" && ap.ID == options.DefaultID {
-		return options.DefaultIP
-	}
-	return ap.ManagementIP
+	return manager, nil
 }
 
 // newAPServer builds the control session for one prepared AP. It returns
@@ -149,7 +133,7 @@ func newAPServer(ap model.APRecord, served compile.Served, options registryOptio
 	var secret [model.SecretSize]byte
 	copy(secret[:], ap.Secret)
 	serverOptions := controller.Options{
-		AllowedIP: bindingAddress(ap, options), ID: ap.ID, Secret: secret,
+		ID: ap.ID, Secret: secret,
 		CertDER: options.CertDER, Config: served.Config, Revision: served.Revision,
 		ServerName:         options.ServerName,
 		Features:           controller.ResolveFeatures(options.Features, ap.Features),

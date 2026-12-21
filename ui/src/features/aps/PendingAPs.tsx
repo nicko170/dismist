@@ -16,7 +16,6 @@ import { Card } from '@/features/overview/kit/Card'
 
 const reasonText: Record<PendingAP['reason'], { label: string; tone: 'warn' | 'crit' }> = {
   unregistered: { label: 'Not registered', tone: 'warn' },
-  source_mismatch: { label: 'Source mismatch', tone: 'crit' },
   auth_failed: { label: 'Auth failed', tone: 'crit' },
 }
 

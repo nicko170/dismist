@@ -62,7 +62,7 @@ func TestOnceFetchesConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Register("02-aa-00-00-00-71", "", server); err != nil {
+	if err := manager.Register("02-aa-00-00-00-71", server); err != nil {
 		t.Fatal(err)
 	}
 	url := "wss" + strings.TrimPrefix(tlsServer.URL, "https") + "/ws"

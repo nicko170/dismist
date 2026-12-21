@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input, inputClass } from '@/components/ui/input'
 import { Mono } from '@/components/app/identifiers'
 import { describeError, isApiError } from '@/api/errors'
-import { allAPsQuery, onboardingQuery, pendingQuery, useRegisterAP } from '@/api/queries/onboarding'
+import { allAPsQuery, useRegisterAP } from '@/api/queries/onboarding'
 import type { SiteSummary } from '@/gen/api.gen'
 import { normaliseMac } from '@/lib/mac'
 import { cn } from '@/lib/utils'
@@ -28,14 +28,11 @@ function suggestedName(id: string | undefined): string {
 
 export function RegisterForm({ sites, defaults }: { sites: SiteSummary[]; defaults: RegisterDefaults }) {
   const navigate = useNavigate()
-  const view = useQuery(onboardingQuery)
   const registered = useQuery(allAPsQuery)
-  const pending = useQuery(pendingQuery(false))
-  const dnsMode = view.data?.dns_mode ?? false
   const registeredIds = useMemo(() => new Set((registered.data ?? []).map((ap) => ap.id)), [registered.data])
-  const schema = useMemo(() => registerSchema({ dnsMode, registered: registeredIds }), [dnsMode, registeredIds])
+  const schema = useMemo(() => registerSchema({ registered: registeredIds }), [registeredIds])
 
-  const ids = { id: useId(), name: useId(), site: useId(), secret: useId(), pin: useId(), file: useId() }
+  const ids = { id: useId(), name: useId(), site: useId(), secret: useId(), file: useId() }
   const [reveal, setReveal] = useState(false)
   const [loaded, setLoaded] = useState<string | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
@@ -49,20 +46,11 @@ export function RegisterForm({ sites, defaults }: { sites: SiteSummary[]; defaul
       name: defaults.name ?? suggestedName(defaults.id),
       site_id: initialSite,
       secret: '',
-      pinned_ip: '',
     },
   })
   const { errors } = form.formState
   const idValue = useWatch({ control: form.control, name: 'id' })
   const preview = normaliseMac(idValue ?? '')
-
-  // In DNS mode the pin is the address the controller sees: pre-fill it
-  // from the pending row's public address (design §3.15).
-  useEffect(() => {
-    if (!dnsMode || form.getValues('pinned_ip')) return
-    const row = pending.data?.find((p) => p.id === preview)
-    if (row?.remote_address) form.setValue('pinned_ip', row.remote_address, { shouldDirty: false })
-  }, [dnsMode, pending.data, preview, form])
 
   // Read formState lazily: a successful submit resets it before navigating.
   useBlocker({
@@ -127,9 +115,6 @@ export function RegisterForm({ sites, defaults }: { sites: SiteSummary[]; defaul
       : secretBytes
         ? `${secretBytes} bytes.`
         : 'Read from the AP’s EEPROM at offset 0x400. The CLI does this for you.',
-    pin: dnsMode
-      ? 'Required in DNS mode: the address the controller sees the AP’s DNS and WSS traffic come from.'
-      : 'Leave empty: APs are identified by their ID. Only DNS mode needs a pin.',
   }
   const mutationError = mutation.isError && !Object.keys(errors).length ? describeError(mutation.error) : null
 
@@ -234,22 +219,6 @@ export function RegisterForm({ sites, defaults }: { sites: SiteSummary[]; defaul
             <Upload /> Upload secret.bin
           </Button>
         </div>
-      </FieldRow>
-
-      <FieldRow id={ids.pin} label="Pinned source IP" optional={!dnsMode} help={help.pin} error={errors.pinned_ip?.message}>
-        <Input
-          id={ids.pin}
-          inputMode="decimal"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          autoComplete="off"
-          placeholder={dnsMode ? '198.51.100.7' : 'Any address'}
-          className="font-mono"
-          aria-invalid={errors.pinned_ip ? true : undefined}
-          aria-describedby={describedBy(ids.pin, errors.pinned_ip?.message, help.pin)}
-          {...form.register('pinned_ip')}
-        />
       </FieldRow>
 
       <p className="text-sm text-muted-foreground">

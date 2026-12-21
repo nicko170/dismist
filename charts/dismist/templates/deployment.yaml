@@ -127,6 +127,9 @@ spec:
             - -ws-listen=0.0.0.0:{{ .Values.listen.wss }}
             - -dns-listen=0.0.0.0:{{ .Values.listen.dns }}
             - -upstream-dns={{ .Values.controller.upstreamDNS }}
+            {{- with .Values.controller.dnsAllow }}
+            - -dns-allow={{ join "," . }}
+            {{- end }}
             {{- include "dismist.metricsArgs" . | trim | nindent 12 }}
             {{- include "dismist.backupArgs" . | trim | nindent 12 }}
             {{- with .Values.apFeatures }}

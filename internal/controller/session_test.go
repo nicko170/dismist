@@ -31,7 +31,7 @@ func newSessionFixture(t *testing.T, options Options) sessionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fixture.manager.Register(options.ID, "", server); err != nil {
+	if err := fixture.manager.Register(options.ID, server); err != nil {
 		t.Fatal(err)
 	}
 	return sessionFixture{pendingFixture: fixture, server: server, config: fakeap.Config{

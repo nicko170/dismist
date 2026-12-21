@@ -78,9 +78,6 @@ type Counters struct {
 	Disconnects uint64 `json:"disconnects"`
 	// AuthFailures counts failed authentications by stage (hello, proof).
 	AuthFailures map[string]uint64 `json:"auth_failures"`
-	// SourceMismatches counts hellos naming this AP from an address other
-	// than its pin.
-	SourceMismatches uint64 `json:"source_mismatches"`
 	// ConfigDeliveries counts ep-config replies sent.
 	ConfigDeliveries uint64 `json:"config_deliveries"`
 	// ConfigUnavailable counts ep-config requests left unanswered because
@@ -150,7 +147,6 @@ type counters struct {
 	disconnects       atomic.Uint64
 	authHello         atomic.Uint64
 	authProof         atomic.Uint64
-	sourceMismatches  atomic.Uint64
 	configDeliveries  atomic.Uint64
 	configUnavailable atomic.Uint64
 	configRejections  atomic.Uint64
@@ -238,7 +234,6 @@ func (c *counters) snapshot() Counters {
 		AuthFailures: map[string]uint64{
 			AuthStageHello: c.authHello.Load(), AuthStageProof: c.authProof.Load(),
 		},
-		SourceMismatches:  c.sourceMismatches.Load(),
 		ConfigDeliveries:  c.configDeliveries.Load(),
 		ConfigUnavailable: c.configUnavailable.Load(),
 		ConfigRejections:  c.configRejections.Load(),

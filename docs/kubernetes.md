@@ -17,13 +17,14 @@ authentication is bound to the TLS certificate the AP sees and the cipher
 suite it negotiated, so **TLS must end at dismistd**. Do not put the AP
 endpoint behind an ingress, Gateway or other TLS-terminating proxy.
 
-Dismist identifies each AP by the ID it authenticates with, not by its
-source address, so any number of APs can sit behind one NAT address. The
-source address still matters in three places: dismist shows it as the AP's
-public address, an AP record can pin it (its management IP) so the AP is
-accepted only from there, and dismist's AP DNS answers only registered
-management addresses. Keep the path free of source NAT where you use a pin
-or AP DNS:
+Dismist identifies each AP by the ID and secret it authenticates with, never
+by its source address, so any number of APs can sit behind one NAT address and
+an AP keeps working when that address changes. The source address still
+matters in two places: dismist shows it as the AP's public address, and AP DNS
+(only with `apService.exposeDNS`) answers just the sources in
+`controller.dnsAllow`, which defaults to private networks; list the public
+addresses your APs query from there. Keep the path free of source NAT so both
+see the real address:
 
 - **LoadBalancer (default).** The `<release>-ap` Service exposes WSS on TCP
   443 with `externalTrafficPolicy: Local`, which keeps each AP's real source

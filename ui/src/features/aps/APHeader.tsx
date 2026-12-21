@@ -89,7 +89,6 @@ export function APHeader({ ap, siteId, experimental }: { ap: APDetail; siteId: s
         </span>
       ),
     },
-    { label: 'Pinned source IP', value: ap.pinned_ip ? <Identifier value={ap.pinned_ip} /> : 'Any (identified by ID)' },
     { label: 'ID', value: <Identifier value={ap.id} /> },
   ]
   return (

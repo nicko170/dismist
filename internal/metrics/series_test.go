@@ -92,7 +92,6 @@ func TestTelemetrySeriesFromDetail(t *testing.T) {
 		lbl("dismist_ap_disconnects_total", a+s)+" 5",
 		lbl("dismist_ap_config_deliveries_total", a+s)+" 6",
 		lbl("dismist_ap_config_rejections_total", a+s)+" 1",
-		lbl("dismist_ap_source_mismatch_total", a+s)+" 2",
 		lbl("dismist_ap_auth_failures_total", a+s+`,stage="proof"`)+" 3",
 		lbl("dismist_ap_frames_total", a+s+`,subject="ep-telemetry"`)+" 357",
 		lbl("dismist_ap_frames_total", a+s+`,subject="get-time"`)+" 0",

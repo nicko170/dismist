@@ -10,9 +10,6 @@ import (
 const (
 	// PendingUnregistered: the hello named an AP ID dismist does not know.
 	PendingUnregistered = "unregistered"
-	// PendingSourceMismatch: a registered AP pinned to another source
-	// address connected from this one.
-	PendingSourceMismatch = "source_mismatch"
 	// PendingAuthFailed: a registered AP failed authentication (wrong
 	// secret, or a client impersonating it).
 	PendingAuthFailed = "auth_failed"
@@ -25,8 +22,8 @@ const (
 )
 
 // PendingAP is one AP that tried to connect and was not served (design
-// §5.4): an unregistered ID, or a registered AP refused for its source
-// address or a failed authentication. Everything but RemoteAddress, the
+// §5.4): an unregistered ID, or a registered AP that failed
+// authentication. Everything but RemoteAddress, the
 // times, the attempt count and the reason comes from an unauthenticated
 // hello, bounded and cleaned before it is stored.
 type PendingAP struct {

@@ -58,7 +58,6 @@ function detail(input: APInput, patch: Partial<APDetail> = {}): APDetail {
     lan_ip: '',
     remote_address: '',
     behind_nat: false,
-    pinned_ip: input.management_ip ?? '',
     has_secret: true,
     config_revision: 43,
     applied_revision: 0,

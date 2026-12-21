@@ -19,14 +19,12 @@ import {
 type Props = { ap: APEntry; onSaved: (id: string) => void | Promise<void> };
 type Form = {
   name: string;
-  management_ip: string;
   secret: string;
 };
 
 function initialForm(ap: APEntry): Form {
   return {
     name: ap.name || "",
-    management_ip: ap.management_ip || "",
     secret: "",
   };
 }
@@ -56,11 +54,9 @@ export default function APEditor({ ap, onSaved }: Props) {
     setBusy(true);
     setError("");
     try {
-      // A blank secret is left out, so the stored secret is kept. A blank
-      // management IP removes the source pin.
+      // A blank secret is left out, so the stored secret is kept.
       const body: Record<string, string> = {
         name: form.name.trim(),
-        management_ip: form.management_ip.trim(),
       };
       if (form.secret.trim()) body.secret = form.secret.trim();
       await api(`/api/aps/${encodeURIComponent(ap.id)}`, {
@@ -87,8 +83,8 @@ export default function APEditor({ ap, onSaved }: Props) {
           <DialogHeader>
             <DialogTitle>Edit access point</DialogTitle>
             <DialogDescription>
-              Rename this AP, pin it to a source address or replace its secret.
-              Model and firmware come from the AP itself.
+              Rename this AP or replace its secret. Model and firmware come
+              from the AP itself.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={save} className="register-form">
@@ -107,28 +103,6 @@ export default function APEditor({ ap, onSaved }: Props) {
               <span className="text-sm font-medium">Model</span>
               <span className="subtle">
                 {ap.model || "Not reported yet"} · reported by the AP
-              </span>
-            </div>
-            <div className="field">
-              <Label htmlFor="edit-ap-ip">
-                Management IP <span className="subtle">(optional)</span>
-              </Label>
-              <Input
-                id="edit-ap-ip"
-                value={form.management_ip}
-                onChange={(event) =>
-                  setForm({ ...form, management_ip: event.target.value })
-                }
-                placeholder="Any source address"
-                inputMode="decimal"
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              <span className="subtle">
-                Optional: pin to a source IP. Leave blank to accept the AP from
-                any address, including behind NAT.
               </span>
             </div>
             <SecretField

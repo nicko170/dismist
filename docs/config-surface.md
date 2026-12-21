@@ -76,7 +76,7 @@ config is unchanged while it has local files.
 
 ## Typed options
 
-137 options. *Experimental* options and values are accepted only on a site with the experimental switch on, until a live test promotes them (see [verification](verification.md)). *Legacy default* is what an object that existed before the schema-2 migration keeps.
+136 options. *Experimental* options and values are accepted only on a site with the experimental switch on, until a live test promotes them (see [verification](verification.md)). *Legacy default* is what an object that existed before the schema-2 migration keeps.
 
 ### WLAN
 
@@ -221,7 +221,6 @@ config is unchanged while it has local files.
 | IP mode (`ap.management.ip_mode`) | `SVIs[].DHCP.Enabled`, `SVIs[].DHCP_Ena` | `dhcp`, `static` | `"dhcp"` | same | advanced | experimental | stranding_risk |
 | NTP servers (`ap.management.ntp`) | `NTP` | []string | – | same | advanced | likely | none |
 | Management VLAN (`ap.management.vlan_id`) | `SVIs[].Vlan_ID`, `SwitchPorts[].Vlans` | 1 to 4094 | – | same | advanced | experimental | stranding_risk |
-| Pinned source IP (`ap.management_ip`) | – | string | – | same | basic | confirmed | none |
 | Name (`ap.name`) | `Name`, `Hostname`, `SVIs[].DHCP.Hostname` | ≤ 64 bytes | – | same | basic | confirmed | none |
 | Site (`ap.site_id`) | – | string | – | same | basic | confirmed | none |
 | SSH access (`ap.ssh_enabled`) | `SSH.Disabled`, `SSH.External`, `SSH.AuthorizedKeys` | bool | – | same | advanced | confirmed | none |

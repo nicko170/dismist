@@ -21,7 +21,6 @@ export type APEntry = {
   id: string;
   name: string;
   site_id: string;
-  management_ip?: string;
   lan_ip?: string;
   remote_address?: string;
   has_secret?: boolean;
@@ -67,7 +66,7 @@ export default function APInventory({
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [createError, setCreateError] = useState("");
-  const blankAP = { id: "", name: "", management_ip: "", secret: "" };
+  const blankAP = { id: "", name: "", secret: "" };
   const [newAP, setNewAP] = useState(blankAP);
   const shown = aps.filter((ap) => ap.site_id === selectedSiteID);
 
@@ -88,7 +87,6 @@ export default function APInventory({
           id,
           name: newAP.name.trim(),
           site_id: selectedSiteID,
-          management_ip: newAP.management_ip.trim(),
           secret: newAP.secret.trim(),
         }),
       });
@@ -260,28 +258,6 @@ export default function APInventory({
               value={newAP.secret}
               onChange={(secret) => setNewAP({ ...newAP, secret })}
             />
-            <div className="field">
-              <Label htmlFor="ap-ip">
-                Management IP <span className="subtle">(optional)</span>
-              </Label>
-              <Input
-                id="ap-ip"
-                value={newAP.management_ip}
-                onChange={(event) =>
-                  setNewAP({ ...newAP, management_ip: event.target.value })
-                }
-                placeholder="Any source address"
-                inputMode="decimal"
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              <span className="subtle">
-                Optional: pin to a source IP. Leave blank to accept the AP from
-                any address, including behind NAT.
-              </span>
-            </div>
             {createError && (
               <p className="inline-error" role="alert">
                 {createError}

@@ -9,7 +9,7 @@ import (
 )
 
 func TestServiceAnswersOnUDPAndTCP(t *testing.T) {
-	r, _ := NewResolver("127.0.0.1", "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
+	r, _ := NewResolver(mustAllow(t, "127.0.0.1"), "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
 	service, err := Start("127.0.0.1:0", r)
 	if err != nil {
 		t.Fatal(err)

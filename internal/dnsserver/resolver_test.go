@@ -2,6 +2,7 @@ package dnsserver
 
 import (
 	"net"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -9,7 +10,7 @@ import (
 )
 
 func TestOnlyBenchAPGetsLocalControllerAddress(t *testing.T) {
-	r, err := NewResolver("192.0.2.101", "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
+	r, err := NewResolver(mustAllow(t, "192.0.2.101"), "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestOnlyBenchAPGetsLocalControllerAddress(t *testing.T) {
 }
 
 func TestIPv6QuestionGetsNoLocalAddress(t *testing.T) {
-	r, _ := NewResolver("192.0.2.101", "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
+	r, _ := NewResolver(mustAllow(t, "192.0.2.101"), "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
 	q := new(dns.Msg)
 	q.SetQuestion("ep-terminator.mistsys.net.", dns.TypeAAAA)
 	answer := r.Resolve(q, net.ParseIP("192.0.2.101"))
@@ -40,7 +41,7 @@ func TestIPv6QuestionGetsNoLocalAddress(t *testing.T) {
 }
 
 func TestOtherNamesAreForwardedForBenchAP(t *testing.T) {
-	r, _ := NewResolver("192.0.2.101", "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
+	r, _ := NewResolver(mustAllow(t, "192.0.2.101"), "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
 	called := false
 	r.exchange = func(q *dns.Msg, upstream string) (*dns.Msg, time.Duration, error) {
 		called = true
@@ -60,41 +61,76 @@ func TestOtherNamesAreForwardedForBenchAP(t *testing.T) {
 	}
 }
 
-func TestResolverCanAddAndRemoveRegisteredAPs(t *testing.T) {
-	r, _ := NewResolver("192.0.2.101", "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
-	q := new(dns.Msg)
-	q.SetQuestion("ep-terminator.mistsys.net.", dns.TypeA)
-	second := net.ParseIP("192.0.2.102")
-	if r.Resolve(q, second).Rcode != dns.RcodeRefused {
-		t.Fatal("unregistered AP got DNS override")
-	}
-	if err := r.AllowAP("192.0.2.102"); err != nil {
-		t.Fatal(err)
-	}
-	if r.Resolve(q, second).Rcode != dns.RcodeSuccess {
-		t.Fatal("registered second AP did not get DNS override")
-	}
-	r.RemoveAP("192.0.2.101")
-	if r.Resolve(q, net.ParseIP("192.0.2.101")).Rcode != dns.RcodeRefused {
-		t.Fatal("removed AP retained DNS override")
-	}
-}
-
-func TestResolverStartsWithNoRegisteredAP(t *testing.T) {
-	r, err := NewResolver("", "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
+func TestEmptyAllowListRefusesEveryone(t *testing.T) {
+	r, err := NewResolver(nil, "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
 	if err != nil {
 		t.Fatal(err)
 	}
 	query := new(dns.Msg)
 	query.SetQuestion("ep-terminator.mistsys.net.", dns.TypeA)
-	ap := net.ParseIP("192.0.2.20")
-	if got := r.Resolve(query, ap); got.Rcode != dns.RcodeRefused {
-		t.Fatalf("unknown AP should be refused, got %+v", got)
+	for _, source := range []string{"192.168.1.20", "127.0.0.1", "203.0.113.9"} {
+		if got := r.Resolve(query, net.ParseIP(source)); got.Rcode != dns.RcodeRefused {
+			t.Fatalf("%s answered with an empty allow list: %+v", source, got)
+		}
 	}
-	if err := r.AllowAP(ap.String()); err != nil {
+	if got := r.Resolve(query, nil); got.Rcode != dns.RcodeRefused {
+		t.Fatalf("unknown source answered: %+v", got)
+	}
+}
+
+func TestParseAllow(t *testing.T) {
+	allow, err := ParseAllow(" 192.0.2.0/24, 2001:db8::5 ,::ffff:198.51.100.7,")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r.Resolve(query, ap); got.Rcode != dns.RcodeSuccess || len(got.Answer) != 1 {
-		t.Fatalf("registered AP should receive the controller address, got %+v", got)
+	want := []string{"192.0.2.0/24", "2001:db8::5/128", "198.51.100.7/32"}
+	if len(allow) != len(want) {
+		t.Fatalf("allow = %v", allow)
+	}
+	for index, prefix := range allow {
+		if prefix.String() != want[index] {
+			t.Fatalf("allow[%d] = %s, want %s", index, prefix, want[index])
+		}
+	}
+	private, err := ParseAllow("private")
+	if err != nil || len(private) != len(PrivateNetworks) {
+		t.Fatalf("private = %v, %v", private, err)
+	}
+	for _, bad := range []string{"192.0.2.0/33", "not-an-address", "10.0.0.1/8/8"} {
+		if _, err := ParseAllow(bad); err == nil {
+			t.Fatalf("%q accepted", bad)
+		}
+	}
+}
+
+func mustAllow(t *testing.T, spec string) []netip.Prefix {
+	t.Helper()
+	allow, err := ParseAllow(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return allow
+}
+
+// AP-scoped DNS has no per-AP source pin any more: an AP on a private
+// network gets the controller address without being registered by address,
+// and public sources are still refused so the resolver is never open.
+func TestPrivateSourcesGetControllerAddressWithoutAnyPin(t *testing.T) {
+	r, err := NewResolver(PrivateNetworks, "ep-terminator.mistsys.net", "198.51.100.19", "1.1.1.1:53")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := new(dns.Msg)
+	q.SetQuestion("ep-terminator.mistsys.net.", dns.TypeA)
+	for _, source := range []string{"192.168.15.101", "10.20.30.40", "172.30.66.101", "100.64.1.2", "127.0.0.1", "fd00::5", "fe80::1"} {
+		answer := r.Resolve(q, net.ParseIP(source))
+		if answer.Rcode != dns.RcodeSuccess || len(answer.Answer) != 1 {
+			t.Fatalf("private source %s refused: %+v", source, answer)
+		}
+	}
+	for _, source := range []string{"203.0.113.9", "8.8.8.8", "157.20.112.2", "2001:db8::1"} {
+		if answer := r.Resolve(q, net.ParseIP(source)); answer.Rcode != dns.RcodeRefused || len(answer.Answer) != 0 {
+			t.Fatalf("public source %s answered: %+v", source, answer)
+		}
 	}
 }

@@ -27,10 +27,6 @@ func (s *Server) legacyAPView(ap model.APRecord) map[string]any {
 	if obs.fresh(ap.ConfigUpdatedAt) {
 		clientCount = len(obs.telemetry.AssociatedClients)
 	}
-	managementIP := ap.ManagementIP
-	if managementIP == "" {
-		managementIP = obs.pinnedIP
-	}
 	apModel := ap.Model
 	if obs.status.Model != "" {
 		apModel = obs.status.Model
@@ -38,7 +34,7 @@ func (s *Server) legacyAPView(ap model.APRecord) map[string]any {
 	return map[string]any{
 		"id": ap.ID, "name": ap.Name, "site_id": ap.SiteID,
 		"model": apModel, "firmware": firstNonEmpty(obs.status.Firmware, ap.Firmware),
-		"management_ip": managementIP, "lan_ip": lanIPv4(obs.telemetry.Interfaces),
+		"lan_ip":         lanIPv4(obs.telemetry.Interfaces),
 		"remote_address": obs.status.RemoteAddress, "has_secret": len(ap.Secret) == model.SecretSize,
 		"config_revision": ap.ConfigRevision, "connected": obs.status.Connected, "client_count": clientCount,
 		"last_seen": obs.status.LastSeen, "applied_revision": obs.status.AppliedRevision,

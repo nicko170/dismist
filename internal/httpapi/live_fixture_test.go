@@ -22,11 +22,10 @@ func TestLiveSiteStaysUnchangedThroughTheV1API(t *testing.T) {
 	beforeRecords := f.rawRecords(t)
 	revision := f.store.Snapshot().Revision
 
-	// Dismist-only edits: site name and timezone, pin, protocol features,
+	// Dismist-only edits: site name and timezone, protocol features,
 	// another AP's name. (An AP's own name is its config's Name.)
 	edits := []struct{ method, path, body, kind, id string }{
 		{http.MethodPatch, "/api/sites/home", `{"name":"Home sweet home","timezone":"Australia/Melbourne"}`, "site", "home"},
-		{http.MethodPatch, "/api/aps/" + homeAP, `{"management_ip":"192.0.2.10"}`, "ap", homeAP},
 		{http.MethodPatch, "/api/aps/" + homeAP, `{"protocol_features":{"pong2":false}}`, "ap", homeAP},
 		{http.MethodPatch, "/api/aps/" + otherAP, `{"name":"Bench 2"}`, "ap", otherAP},
 	}

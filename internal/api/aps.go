@@ -16,7 +16,6 @@ type APStatus string
 
 const (
 	APStatusAuthFailing    APStatus = "auth_failing"
-	APStatusSourceMismatch APStatus = "source_mismatch"
 	APStatusConfigError    APStatus = "config_error"
 	APStatusNeverConnected APStatus = "never_connected"
 	APStatusOffline        APStatus = "offline"
@@ -60,10 +59,8 @@ type APView struct {
 	LANIP string `json:"lan_ip"`
 	// RemoteAddress is the current or last session's source (a NAT's
 	// public address for APs behind one).
-	RemoteAddress string `json:"remote_address"`
-	BehindNAT     bool   `json:"behind_nat"`
-	// PinnedIP is the optional source pin; "" means any address.
-	PinnedIP        string         `json:"pinned_ip"`
+	RemoteAddress   string         `json:"remote_address"`
+	BehindNAT       bool           `json:"behind_nat"`
 	HasSecret       bool           `json:"has_secret"`
 	ConfigRevision  uint64         `json:"config_revision"`
 	AppliedRevision uint64         `json:"applied_revision"`
@@ -318,9 +315,8 @@ type APDetail struct {
 type PendingReason string
 
 const (
-	PendingReasonUnregistered   PendingReason = "unregistered"
-	PendingReasonSourceMismatch PendingReason = "source_mismatch"
-	PendingReasonAuthFailed     PendingReason = "auth_failed"
+	PendingReasonUnregistered PendingReason = "unregistered"
+	PendingReasonAuthFailed   PendingReason = "auth_failed"
 )
 
 // PendingAP is an AP that said hello but is not served (GET
@@ -357,7 +353,6 @@ type APList = []APView
 type APPatch struct {
 	Name             *string                 `json:"name,omitempty"`
 	SiteID           *string                 `json:"site_id,omitempty"`
-	ManagementIP     *string                 `json:"management_ip,omitempty"`
 	Secret           *string                 `json:"secret,omitempty"`
 	LocalFiles       []LocalFileView         `json:"local_files,omitempty"`
 	ProtocolFeatures map[string]*bool        `json:"protocol_features,omitempty" tstype:"{ [feature: string]: boolean | null }"`
@@ -422,14 +417,14 @@ type APLog struct {
 }
 
 // APInput is POST /api/aps. Secret is the AP's 32-byte EEPROM secret as hex
-// or base64. ManagementIP is the optional source pin.
+// or base64. APs are identified by their authenticated hello ID, never by
+// source address.
 type APInput struct {
-	ID           string          `json:"id"`
-	Name         string          `json:"name"`
-	SiteID       string          `json:"site_id"`
-	Secret       string          `json:"secret"`
-	ManagementIP string          `json:"management_ip,omitempty"`
-	LocalFiles   []LocalFileView `json:"local_files,omitempty"`
+	ID         string          `json:"id"`
+	Name       string          `json:"name"`
+	SiteID     string          `json:"site_id"`
+	Secret     string          `json:"secret"`
+	LocalFiles []LocalFileView `json:"local_files,omitempty"`
 }
 
 // ConfigView selects GET /api/aps/$id/config?view=.

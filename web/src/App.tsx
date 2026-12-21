@@ -1112,12 +1112,6 @@ export default function App() {
                               </strong>
                             </div>
                             <div>
-                              <span>Source pin</span>
-                              <strong>
-                                {selectedAP.management_ip || "Any address"}
-                              </strong>
-                            </div>
-                            <div>
                               <span>Last seen</span>
                               <strong>
                                 {timeLabel(

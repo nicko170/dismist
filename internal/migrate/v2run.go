@@ -46,7 +46,7 @@ func frozenFromModel(state model.State) legacyv0.State {
 			Timezone: site.Timezone, SSHPublicKeys: site.SSHPublicKeys, Advanced: site.Advanced})
 	}
 	for _, ap := range state.APs {
-		frozen.APs = append(frozen.APs, legacyv0.APRecord{ID: ap.ID, Name: ap.Name, SiteID: ap.SiteID, ManagementIP: ap.ManagementIP,
+		frozen.APs = append(frozen.APs, legacyv0.APRecord{ID: ap.ID, Name: ap.Name, SiteID: ap.SiteID, ManagementIP: ap.LegacySourcePin,
 			Model: ap.Model, Firmware: ap.Firmware, Secret: ap.Secret, SecretFile: ap.SecretFile, ConfigRevision: ap.ConfigRevision,
 			ConfigUpdatedAt: ap.ConfigUpdatedAt, AppliedRevision: ap.AppliedRevision, Advanced: ap.Advanced})
 	}

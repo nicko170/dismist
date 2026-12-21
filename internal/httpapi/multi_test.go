@@ -25,11 +25,11 @@ func TestSiteSSHKeyUpdateRebuildsOnlyThatSitesAPConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := []byte(`{"RootAuthorizedSSHKeys":["base-root"],"SSH":{"Disabled":false,"External":true,"AuthorizedKeys":["base-ssh"]},"WLANs":[{"Auth":{"Type":"psk","PSK":"example-passphrase-15"}}]}`)
-	a, _ := controller.NewServer(controller.Options{AllowedIP: "127.0.0.1", ID: "ap-a", CertDER: []byte{1}, Config: base, Revision: 1})
-	b, _ := controller.NewServer(controller.Options{AllowedIP: "127.0.0.2", ID: "ap-b", CertDER: []byte{1}, Config: base, Revision: 1})
+	a, _ := controller.NewServer(controller.Options{ID: "ap-a", CertDER: []byte{1}, Config: base, Revision: 1})
+	b, _ := controller.NewServer(controller.Options{ID: "ap-b", CertDER: []byte{1}, Config: base, Revision: 1})
 	manager := controller.NewManager()
-	_ = manager.Register("ap-a", "127.0.0.1", a)
-	_ = manager.Register("ap-b", "127.0.0.2", b)
+	_ = manager.Register("ap-a", a)
+	_ = manager.Register("ap-b", b)
 	handler := NewWithManager(store, manager, base, "ap-a")
 	const key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB key-one"
 	response := request(t, handler, http.MethodPut, "/api/sites/site-b/ssh-keys", `{"keys":["`+key+`"]}`)
@@ -78,11 +78,11 @@ func TestSiteEditRebuildsOnlyAPsInThatSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := []byte(`{"ID":"old","Timestamp":1,"WLANs":[{"ID":"old","SSID":"OLD","Vlans":["1"],"Auth":{"Type":"psk","PSK":"example-passphrase-05"}}]}`)
-	a, _ := controller.NewServer(controller.Options{AllowedIP: "127.0.0.1", ID: "ap-a", CertDER: []byte{1}, Config: base, Revision: 1})
-	b, _ := controller.NewServer(controller.Options{AllowedIP: "127.0.0.2", ID: "ap-b", CertDER: []byte{1}, Config: base, Revision: 1})
+	a, _ := controller.NewServer(controller.Options{ID: "ap-a", CertDER: []byte{1}, Config: base, Revision: 1})
+	b, _ := controller.NewServer(controller.Options{ID: "ap-b", CertDER: []byte{1}, Config: base, Revision: 1})
 	manager := controller.NewManager()
-	_ = manager.Register("ap-a", "127.0.0.1", a)
-	_ = manager.Register("ap-b", "127.0.0.2", b)
+	_ = manager.Register("ap-a", a)
+	_ = manager.Register("ap-b", b)
 	handler := NewWithManager(store, manager, base, "ap-a")
 	response := request(t, handler, http.MethodPut, "/api/sites/site-b/networks/wlan-b", `{"ssid":"B-NEW"}`)
 	if response.Code != http.StatusOK {

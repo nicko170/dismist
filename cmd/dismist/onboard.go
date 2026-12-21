@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,7 +17,7 @@ import (
 )
 
 const onboardUsage = `usage: dismist ap33 onboard [ssh flags] [user@]host --controller URL --token-file FILE
-         --name NAME [--site NAME|ID (default Home)] [--pin-ip] [--backup-dir DIR] [--no-reboot]
+         --name NAME [--site NAME|ID (default Home)] [--backup-dir DIR] [--no-reboot]
          [--remove-local-files] [--dry-run] [--yes] [--ca FILE]...
          [--public-roots auto|letsencrypt|none] [--timeout 5m]
    or: dismist ap33 onboard --retarget [ssh flags] [user@]host --controller URL --token-file FILE [...]`
@@ -47,7 +46,6 @@ type onboardOptions struct {
 	backupDir   string
 	publicRoots string
 	extraCAs    []string
-	pinIP       bool
 	noReboot    bool
 	removeLocal bool
 	dryRun      bool
@@ -79,7 +77,6 @@ func runOnboard(args []string, env ap33Env) error {
 		options.extraCAs = append(options.extraCAs, value)
 		return nil
 	})
-	flags.BoolVar(&options.pinIP, "pin-ip", false, "pin the AP to the address this command reaches it at (required in DNS mode)")
 	flags.BoolVar(&options.noReboot, "no-reboot", false, "install and register, but do not reboot the AP")
 	flags.BoolVar(&options.removeLocal, "remove-local-files", false, "move /rw/etc/mist/ep-control/local_* aside (kept in the backup and on the AP)")
 	flags.BoolVar(&options.dryRun, "dry-run", false, "check everything and print the plan; write nothing")
@@ -171,13 +168,6 @@ func (o *onboarding) run() error {
 		return exitf(exitAPIError, "%s is not registered at %s; run onboard without --retarget to register it", report.ID, o.api)
 	}
 	o.describeRegistration(report.ID, existing)
-	pinnedIP := ""
-	if o.options.pinIP {
-		pinnedIP = client.RemoteIP()
-		if net.ParseIP(pinnedIP) == nil {
-			return exitf(exitPreflight, "--pin-ip: cannot tell the AP's address from the SSH connection (%q)", pinnedIP)
-		}
-	}
 
 	if err := o.checkLocalFiles(report); err != nil {
 		return err
@@ -246,7 +236,7 @@ func (o *onboarding) run() error {
 	if !o.options.retarget {
 		action, err := upsertAP(ctx, o.api, registration{
 			ID: report.ID, Name: strings.TrimSpace(o.options.name), SiteID: o.site.ID, Secret: secret,
-			PinnedIP: pinnedIP, LocalFiles: localFiles,
+			LocalFiles: localFiles,
 		}, o.env.stdout)
 		if err != nil {
 			hint := "the AP has not been rebooted and keeps its current connection"
@@ -278,11 +268,7 @@ func (o *onboarding) controllerPreflight(ctx context.Context) error {
 	if o.view, err = o.api.onboarding(ctx); err != nil {
 		return withExit(exitAPIError, err)
 	}
-	if o.view.DNSMode {
-		if !o.options.retarget && !o.options.pinIP {
-			return exitf(exitPreflight, "%s runs in DNS mode, which answers only pinned APs: re-run with --pin-ip", o.api)
-		}
-	} else {
+	if !o.view.DNSMode {
 		if o.view.WSSURL == "" {
 			return exitf(exitAPIError, "%s does not report its AP endpoint (GET /api/onboarding wss_url is empty): set the controller's -ap-url", o.api)
 		}

@@ -26,7 +26,7 @@ func controllerFixture(t *testing.T, id string, secret [32]byte, config []byte) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Register(id, "", server); err != nil {
+	if err := manager.Register(id, server); err != nil {
 		t.Fatal(err)
 	}
 	return server, "wss" + strings.TrimPrefix(tlsServer.URL, "https") + "/ws"

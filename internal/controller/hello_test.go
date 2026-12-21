@@ -290,7 +290,7 @@ func TestMutatedHellosAuthenticateOverWSS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Register("02-aa-00-00-00-01", "", server); err != nil {
+	if err := manager.Register("02-aa-00-00-00-01", server); err != nil {
 		t.Fatal(err)
 	}
 	url := "wss" + strings.TrimPrefix(tlsServer.URL, "https") + "/ws"

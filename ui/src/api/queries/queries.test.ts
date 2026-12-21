@@ -6,8 +6,8 @@ import { normaliseMigration } from './system'
 
 describe('AP normalisers', () => {
   it('accepts the v1 array and the pre-v1 envelope, deriving status', () => {
-    const v0 = normaliseAPs({ aps: [{ id: '02-aa-00-00-00-01', connected: true, config_revision: 3, applied_revision: 2, management_ip: '192.0.2.9', lan_ip: '192.0.2.21', remote_address: '198.51.100.7' }] })
-    expect(v0[0]).toMatchObject({ status: 'applying', pinned_ip: '192.0.2.9', behind_nat: true, name: '02-aa-00-00-00-01' })
+    const v0 = normaliseAPs({ aps: [{ id: '02-aa-00-00-00-01', connected: true, config_revision: 3, applied_revision: 2, lan_ip: '192.0.2.21', remote_address: '198.51.100.7' }] })
+    expect(v0[0]).toMatchObject({ status: 'applying', behind_nat: true, name: '02-aa-00-00-00-01' })
     expect(normaliseAPs([{ id: 'x', status: 'auth_failing' }])[0].status).toBe('auth_failing')
     expect(normaliseAPs([{ id: 'y', connected: false, last_seen: '0001-01-01T00:00:00Z' }])[0].status).toBe('never_connected')
     expect(normaliseAPs(null)).toEqual([])

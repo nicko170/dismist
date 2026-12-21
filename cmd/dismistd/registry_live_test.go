@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,9 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/miekg/dns"
 	"github.com/nicko170/dismist/internal/controller"
-	"github.com/nicko170/dismist/internal/dnsserver"
 	"github.com/nicko170/dismist/internal/httpapi"
 	"github.com/nicko170/dismist/internal/model"
 )
@@ -30,20 +27,15 @@ func TestRegistryActivationAndSiteMoveKeepNewestSiteConfig(t *testing.T) {
 	defer store.Close()
 	if err := store.Update(func(state *model.State) error {
 		state.Sites = []model.Site{{ID: "site-a", Name: "A"}, {ID: "site-b", Name: "B"}}
-		state.APs = []model.APRecord{{ID: "ap-a", SiteID: "site-a", ManagementIP: "127.0.0.2", Secret: bytes.Repeat([]byte{7}, 32)}}
+		state.APs = []model.APRecord{{ID: "ap-a", SiteID: "site-a", Secret: bytes.Repeat([]byte{7}, 32)}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	manager := controller.NewManager()
-	resolver, err := dnsserver.NewResolver("127.0.0.254", "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolver.RemoveAP("127.0.0.254")
 	base := []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`)
 	mutationLock := new(sync.Mutex)
-	registry := newAPRegistry(manager, resolver, registryOptions{
+	registry := newAPRegistry(manager, registryOptions{
 		Base: base, CertDER: []byte{1}, MutationLock: mutationLock,
 	}, model.State{})
 	handler := httpapi.NewWithManager(store, manager, base, "ap-a", "*").UseMutationLock(mutationLock)
@@ -76,7 +68,7 @@ func TestRegistryActivationAndSiteMoveKeepNewestSiteConfig(t *testing.T) {
 	}
 }
 
-func TestReconcileActivatesPersistedAPAndWithdrawsOldIP(t *testing.T) {
+func TestReconcileActivatesPersistedAPAndWithdrawsIt(t *testing.T) {
 	dir := t.TempDir()
 	store, err := model.OpenBolt(filepath.Join(dir, "controller.db"), "")
 	if err != nil {
@@ -88,17 +80,12 @@ func TestReconcileActivatesPersistedAPAndWithdrawsOldIP(t *testing.T) {
 		t.Fatal(err)
 	}
 	manager := controller.NewManager()
-	resolver, err := dnsserver.NewResolver("127.0.0.254", "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolver.RemoveAP("127.0.0.254")
-	registry := newAPRegistry(manager, resolver, registryOptions{
+	registry := newAPRegistry(manager, registryOptions{
 		Base: []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`), CertDER: []byte{1},
 	}, store.Snapshot())
 	if err := store.Update(func(state *model.State) error {
 		state.Sites = []model.Site{{ID: "office", Name: "Office"}}
-		state.APs = []model.APRecord{{ID: "ap-one", SiteID: "office", ManagementIP: "127.0.0.2", Secret: mustReadSecret(t, secretPath)}}
+		state.APs = []model.APRecord{{ID: "ap-one", SiteID: "office", Secret: mustReadSecret(t, secretPath)}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -110,7 +97,7 @@ func TestReconcileActivatesPersistedAPAndWithdrawsOldIP(t *testing.T) {
 	if !ok || first == nil {
 		t.Fatal("newly persisted AP was not registered")
 	}
-	assertAPAccess(t, manager, resolver, "ap-one", "127.0.0.2", true)
+	assertRegistered(t, manager, "ap-one", true)
 
 	if err := store.Update(func(state *model.State) error {
 		state.APs[0].Name = "Renamed"
@@ -125,8 +112,22 @@ func TestReconcileActivatesPersistedAPAndWithdrawsOldIP(t *testing.T) {
 		t.Fatal("config-only change replaced the AP session")
 	}
 
+	// A stored pre-1.1 source pin is not part of the registration: editing
+	// it must not touch the session. A new secret must replace it.
 	if err := store.Update(func(state *model.State) error {
-		state.APs[0].ManagementIP = "127.0.0.3"
+		state.APs[0].LegacySourcePin = "203.0.113.247"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.reconcile(store.Snapshot()); err != nil {
+		t.Fatal(err)
+	}
+	if current, _ := manager.Server("ap-one"); current != first {
+		t.Fatal("a stored legacy source pin replaced the AP session")
+	}
+	if err := store.Update(func(state *model.State) error {
+		state.APs[0].Secret = bytes.Repeat([]byte{8}, 32)
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -135,10 +136,9 @@ func TestReconcileActivatesPersistedAPAndWithdrawsOldIP(t *testing.T) {
 		t.Fatal(err)
 	}
 	if current, _ := manager.Server("ap-one"); current == first {
-		t.Fatal("changed source IP kept the old AP session")
+		t.Fatal("a new secret kept the old AP session")
 	}
-	assertAPAccess(t, manager, resolver, "ap-one", "127.0.0.2", false)
-	assertAPAccess(t, manager, resolver, "ap-one", "127.0.0.3", true)
+	assertRegistered(t, manager, "ap-one", true)
 
 	if err := store.Update(func(state *model.State) error {
 		state.APs = nil
@@ -152,7 +152,7 @@ func TestReconcileActivatesPersistedAPAndWithdrawsOldIP(t *testing.T) {
 	if _, ok := manager.Server("ap-one"); ok {
 		t.Fatal("removed AP retained a control session")
 	}
-	assertAPAccess(t, manager, resolver, "ap-one", "127.0.0.3", false)
+	assertRegistered(t, manager, "ap-one", false)
 }
 
 func TestAPRegistryPollsPersistedAPs(t *testing.T) {
@@ -167,12 +167,7 @@ func TestAPRegistryPollsPersistedAPs(t *testing.T) {
 		t.Fatal(err)
 	}
 	manager := controller.NewManager()
-	resolver, err := dnsserver.NewResolver("127.0.0.254", "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolver.RemoveAP("127.0.0.254")
-	registry := newAPRegistry(manager, resolver, registryOptions{
+	registry := newAPRegistry(manager, registryOptions{
 		Base: []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`), CertDER: []byte{1},
 	}, store.Snapshot())
 	ctx, cancel := context.WithCancel(context.Background())
@@ -184,7 +179,7 @@ func TestAPRegistryPollsPersistedAPs(t *testing.T) {
 	t.Cleanup(func() { cancel(); <-done })
 	if err := store.Update(func(state *model.State) error {
 		state.Sites = []model.Site{{ID: "office", Name: "Office"}}
-		state.APs = []model.APRecord{{ID: "ap-new", SiteID: "office", ManagementIP: "127.0.0.5", Secret: mustReadSecret(t, secretPath)}}
+		state.APs = []model.APRecord{{ID: "ap-new", SiteID: "office", Secret: mustReadSecret(t, secretPath)}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -192,7 +187,7 @@ func TestAPRegistryPollsPersistedAPs(t *testing.T) {
 	deadline := time.After(2 * time.Second)
 	for {
 		if _, ok := manager.Server("ap-new"); ok {
-			assertAPAccess(t, manager, resolver, "ap-new", "127.0.0.5", true)
+			assertRegistered(t, manager, "ap-new", true)
 			return
 		}
 		select {
@@ -210,27 +205,22 @@ func TestReconcileWaitsForSiteAssignment(t *testing.T) {
 		t.Fatal(err)
 	}
 	manager := controller.NewManager()
-	resolver, err := dnsserver.NewResolver("127.0.0.254", "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolver.RemoveAP("127.0.0.254")
-	registry := newAPRegistry(manager, resolver, registryOptions{
+	registry := newAPRegistry(manager, registryOptions{
 		Base: []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`), CertDER: []byte{1},
 	}, model.State{})
 	state := model.State{
 		Sites: []model.Site{{ID: "office", Name: "Office"}},
-		APs:   []model.APRecord{{ID: "ap-pending", ManagementIP: "127.0.0.4", Secret: mustReadSecret(t, secretPath)}},
+		APs:   []model.APRecord{{ID: "ap-pending", Secret: mustReadSecret(t, secretPath)}},
 	}
 	if err := registry.reconcile(state); err != nil {
 		t.Fatalf("unassigned AP caused an error: %v", err)
 	}
-	assertAPAccess(t, manager, resolver, "ap-pending", "127.0.0.4", false)
+	assertRegistered(t, manager, "ap-pending", false)
 	state.APs[0].SiteID = "office"
 	if err := registry.reconcile(state); err != nil {
 		t.Fatal(err)
 	}
-	assertAPAccess(t, manager, resolver, "ap-pending", "127.0.0.4", true)
+	assertRegistered(t, manager, "ap-pending", true)
 }
 
 func TestReconcileInvalidNewAPKeepsExistingSession(t *testing.T) {
@@ -241,21 +231,17 @@ func TestReconcileInvalidNewAPKeepsExistingSession(t *testing.T) {
 	}
 	state := model.State{
 		Sites: []model.Site{{ID: "office", Name: "Office"}},
-		APs:   []model.APRecord{{ID: "ap-good", SiteID: "office", ManagementIP: "127.0.0.7", Secret: mustReadSecret(t, secretPath)}},
+		APs:   []model.APRecord{{ID: "ap-good", SiteID: "office", Secret: mustReadSecret(t, secretPath)}},
 	}
 	options := registryOptions{Base: []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`), CertDER: []byte{1}}
-	manager, _, err := prepareAPs(state, options)
+	manager, err := prepareAPs(state, options)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := dnsserver.NewResolver("127.0.0.7", "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := newAPRegistry(manager, resolver, options, state)
+	registry := newAPRegistry(manager, options, state)
 	good, _ := manager.Server("ap-good")
 	state.APs = append(state.APs, model.APRecord{
-		ID: "ap-bad", SiteID: "office", ManagementIP: "127.0.0.8", SecretFile: filepath.Join(dir, "missing.bin"),
+		ID: "ap-bad", SiteID: "office", SecretFile: filepath.Join(dir, "missing.bin"),
 	})
 	// Design §4.4: an AP without a secret is skipped (an attention item in
 	// the UI), never a registry failure.
@@ -265,26 +251,16 @@ func TestReconcileInvalidNewAPKeepsExistingSession(t *testing.T) {
 	if current, _ := manager.Server("ap-good"); current != good {
 		t.Fatal("unrelated invalid AP replaced the existing session")
 	}
-	assertAPAccess(t, manager, resolver, "ap-good", "127.0.0.7", true)
-	assertAPAccess(t, manager, resolver, "ap-bad", "127.0.0.8", false)
+	assertRegistered(t, manager, "ap-good", true)
+	assertRegistered(t, manager, "ap-bad", false)
 }
 
-// assertAPAccess checks an AP's pinned address against AP DNS and its control
-// session. WSS routing is by authenticated AP ID, so a withdrawn or re-pinned
-// AP must no longer have a session pinned to the old address.
-func assertAPAccess(t *testing.T, manager *controller.Manager, resolver *dnsserver.Resolver, id, address string, allowed bool) {
+// assertRegistered checks whether an AP has a control session. Sessions are
+// keyed by the authenticated AP ID alone.
+func assertRegistered(t *testing.T, manager *controller.Manager, id string, want bool) {
 	t.Helper()
-	query := new(dns.Msg)
-	query.SetQuestion("ep-terminator.mistsys.net.", dns.TypeA)
-	answer := resolver.Resolve(query, net.ParseIP(address))
-	server, ok := manager.Server(id)
-	pinned := ok && server.AllowedManagementIP() == address
-	if allowed {
-		if answer.Rcode != dns.RcodeSuccess || len(answer.Answer) != 1 || !pinned {
-			t.Fatalf("registered AP %s at %s lacks DNS or its session: DNS %d/%d, session %t", id, address, answer.Rcode, len(answer.Answer), pinned)
-		}
-	} else if answer.Rcode != dns.RcodeRefused || pinned {
-		t.Fatalf("withdrawn AP %s at %s retains DNS or its session: DNS %d, session %t", id, address, answer.Rcode, pinned)
+	if _, ok := manager.Server(id); ok != want {
+		t.Fatalf("AP %s registered = %t, want %t", id, ok, want)
 	}
 }
 

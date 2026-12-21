@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -52,12 +51,11 @@ func (s *Server) getAP(writer http.ResponseWriter, _ *http.Request, p params) {
 // revision.
 func (s *Server) registerAP(writer http.ResponseWriter, request *http.Request, _ params) {
 	var input struct {
-		ID           string `json:"id"`
-		Name         string `json:"name"`
-		Model        string `json:"model"`
-		ManagementIP string `json:"management_ip"`
-		SiteID       string `json:"site_id"`
-		Secret       string `json:"secret"`
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Model  string `json:"model"`
+		SiteID string `json:"site_id"`
+		Secret string `json:"secret"`
 		// LocalFiles are the AP's local_* files the CLI found (names and
 		// SHA-256 only); absent means never checked.
 		LocalFiles []api.LocalFileView `json:"local_files"`
@@ -75,15 +73,6 @@ func (s *Server) registerAP(writer http.ResponseWriter, request *http.Request, _
 	if err != nil {
 		writeAPIError(writer, invalidField("secret", err.Error()))
 		return
-	}
-	managementIP := ""
-	if address := strings.TrimSpace(input.ManagementIP); address != "" {
-		ip := net.ParseIP(address)
-		if ip == nil {
-			writeAPIError(writer, invalidField("management_ip", "invalid AP management IP"))
-			return
-		}
-		managementIP = ip.String()
 	}
 	name := strings.TrimSpace(input.Name)
 	if len(name) > 64 {
@@ -110,7 +99,7 @@ func (s *Server) registerAP(writer http.ResponseWriter, request *http.Request, _
 				return conflict("AP already registered").withField("id", "an AP with this ID is already registered")
 			}
 			state.APs = append(state.APs, model.APRecord{ID: id, Name: name, Model: strings.TrimSpace(input.Model),
-				ManagementIP: managementIP, SiteID: input.SiteID, Secret: secret, LocalFiles: localFiles,
+				SiteID: input.SiteID, Secret: secret, LocalFiles: localFiles,
 				ConfigRevision: state.Revision + 1, ConfigUpdatedAt: state.UpdatedAt})
 			return nil
 		},
@@ -135,7 +124,7 @@ func (s *Server) registerAP(writer http.ResponseWriter, request *http.Request, _
 }
 
 // patchAP serves PATCH /api/aps/$id (design §4.9): name, site (a move),
-// pin, secret, local_files and protocol_features (phase 1), and the typed
+// secret, local_files and protocol_features (phase 1), and the typed
 // overrides (phase 2). If-Match is required.
 func (s *Server) patchAP(writer http.ResponseWriter, request *http.Request, p params) {
 	s.updateAPFields(writer, request, p["ap"], true)
@@ -147,7 +136,7 @@ func (s *Server) putAP(writer http.ResponseWriter, request *http.Request, p para
 }
 
 var (
-	apPhase1Keys = map[string]bool{"name": true, "site_id": true, "management_ip": true, "secret": true,
+	apPhase1Keys = map[string]bool{"name": true, "site_id": true, "secret": true,
 		"local_files": true, "protocol_features": true, "model": true}
 	apTypedKeys = map[string]bool{"led_brightness": true, "ssh_enabled": true, "rf": true, "management": true,
 		"eth1": true, "wired_client_stats": true}
@@ -176,7 +165,7 @@ func (s *Server) updateAPFields(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 	if len(patch) == 0 {
-		writeAPIError(writer, invalid("AP fields required: name, site_id, management_ip, secret, local_files, protocol_features or an override"))
+		writeAPIError(writer, invalid("AP fields required: name, site_id, secret, local_files, protocol_features or an override"))
 		return
 	}
 	state := s.store.Snapshot()
@@ -275,14 +264,13 @@ func sameAPRecord(a, b model.APRecord) bool {
 
 // apEdit is a parsed AP patch.
 type apEdit struct {
-	name         *string
-	model        *string
-	siteID       *string
-	managementIP *string
-	secret       []byte
-	localFiles   *[]model.LocalFile
-	features     map[string]*bool
-	typed        map[string]any
+	name       *string
+	model      *string
+	siteID     *string
+	secret     []byte
+	localFiles *[]model.LocalFile
+	features   map[string]*bool
+	typed      map[string]any
 }
 
 func (e apEdit) summary(ap model.APRecord) string {
@@ -296,9 +284,6 @@ func (e apEdit) summary(ap model.APRecord) string {
 	}
 	if e.siteID != nil {
 		parts = append(parts, "moved")
-	}
-	if e.managementIP != nil {
-		parts = append(parts, "source pin changed")
 	}
 	if e.secret != nil {
 		parts = append(parts, "secret replaced")
@@ -357,18 +342,6 @@ func (s *Server) parseAPPatch(state model.State, current model.APRecord, patch m
 		if *site != current.SiteID {
 			edit.siteID = site
 		}
-	}
-	if pin, ok := text("management_ip"); ok && pin != nil {
-		trimmed := strings.TrimSpace(*pin)
-		if trimmed != "" {
-			ip := net.ParseIP(trimmed)
-			if ip == nil {
-				errs.add("management_ip", "invalid AP management IP")
-			} else {
-				trimmed = ip.String()
-			}
-		}
-		edit.managementIP = &trimmed
 	}
 	if secret, ok := text("secret"); ok && secret != nil && strings.TrimSpace(*secret) != "" {
 		parsed, err := parseAPSecret(*secret)
@@ -433,9 +406,6 @@ func (e apEdit) apply(s *Server, state *model.State, tx *model.Tx, ap *model.APR
 	}
 	if e.model != nil {
 		ap.Model = *e.model
-	}
-	if e.managementIP != nil {
-		ap.ManagementIP = *e.managementIP
 	}
 	if e.secret != nil {
 		ap.Secret = e.secret

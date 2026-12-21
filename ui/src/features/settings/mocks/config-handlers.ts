@@ -709,12 +709,10 @@ export const configHandlers: HttpHandler[] = [
     const impact = impactFor(ap.site_id, disruption, diff, 'The radio', [ap.id])
     const next = { ...base.apDetail(ap), ...extras, overrides, protocol_features: features, protocol_features_at: featuresAt, ...pickAP(ap) } as APSettingsView
     if (typeof body.name === 'string') next.name = body.name
-    if (typeof body.management_ip === 'string') next.pinned_ip = body.management_ip
     if (typeof body.secret === 'string') next.has_secret = true
     if (!isDryRun(request)) {
       state.ap[ap.id] = { ...state.ap[ap.id], overrides, protocol_features: features, protocol_features_at: featuresAt }
       if (typeof body.name === 'string') ap.name = body.name
-      if (typeof body.management_ip === 'string') ap.pinned_ip = body.management_ip
       if (typeof body.site_id === 'string') ap.site_id = body.site_id
       ap.updated_rev++
       next.updated_rev = ap.updated_rev
@@ -779,7 +777,7 @@ export const configHandlers: HttpHandler[] = [
 
 /** The phase-1 fields the mutable AP list owns. */
 function pickAP(ap: (typeof base.aps)[number]) {
-  return { name: ap.name, site_id: ap.site_id, pinned_ip: ap.pinned_ip, updated_rev: ap.updated_rev }
+  return { name: ap.name, site_id: ap.site_id, updated_rev: ap.updated_rev }
 }
 
 declare global {

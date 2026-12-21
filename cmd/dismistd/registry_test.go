@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/nicko170/dismist/internal/controller"
-	"github.com/nicko170/dismist/internal/dnsserver"
 	"github.com/nicko170/dismist/internal/model"
 	"github.com/nicko170/dismist/tools/fakeap"
 )
@@ -28,18 +27,18 @@ func TestPreparedAPsShareSiteConfigAndKeepSeparateSecrets(t *testing.T) {
 		Sites: []model.Site{{ID: "site-a", Name: "A"}, {ID: "site-b", Name: "B"}},
 		APs: []model.APRecord{
 			{ID: "ap-a", SiteID: "site-a", Secret: secret(1)},
-			{ID: "ap-c", SiteID: "site-a", ManagementIP: "127.0.0.3", Secret: secret(3)},
-			{ID: "ap-b", SiteID: "site-b", ManagementIP: "127.0.0.2", Secret: secret(2)},
+			{ID: "ap-c", SiteID: "site-a", Secret: secret(3)},
+			{ID: "ap-b", SiteID: "site-b", Secret: secret(2)},
 		},
 		Networks: []model.Network{{ID: "wlan-a", SiteID: "site-a", SSID: "A-WLAN", PSK: "example-passphrase-09", VLANID: 123}, {ID: "wlan-b", SiteID: "site-b", SSID: "B-WLAN", PSK: "example-passphrase-10", VLANID: 124}},
 	}
 	base := []byte(`{"ID":"old","Timestamp":1,"WLANs":[{"ID":"old","SSID":"OLD","Vlans":["1"],"Auth":{"Type":"psk","PSK":"example-passphrase-05"}}]}`)
-	manager, addresses, err := prepareAPs(state, registryOptions{DefaultID: "ap-a", DefaultIP: "127.0.0.1", Base: base, CertDER: []byte{1}})
+	manager, err := prepareAPs(state, registryOptions{Base: base, CertDER: []byte{1}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(addresses) != 3 {
-		t.Fatalf("short AP address count %d", len(addresses))
+	if len(manager.Servers()) != 3 {
+		t.Fatalf("short AP count %d", len(manager.Servers()))
 	}
 	for _, id := range []string{"ap-a", "ap-c"} {
 		control, ok := manager.Server(id)
@@ -75,7 +74,7 @@ func TestUnrelatedSiteChangeDoesNotBumpAPConfigOnRestart(t *testing.T) {
 		Networks: []model.Network{{ID: "wlan-a", SiteID: "site-a", SSID: "A-WLAN", PSK: "example-passphrase-09", VLANID: 123}},
 	}
 	base := []byte(`{"ID":"old","Timestamp":1,"WLANs":[{"ID":"old","SSID":"OLD","Vlans":["1"],"Auth":{"Type":"psk","PSK":"example-passphrase-05"}}]}`)
-	manager, _, err := prepareAPs(state, registryOptions{DefaultID: "ap-a", DefaultIP: "127.0.0.1", Base: base, CertDER: []byte{1}})
+	manager, err := prepareAPs(state, registryOptions{Base: base, CertDER: []byte{1}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,23 +86,23 @@ func TestUnrelatedSiteChangeDoesNotBumpAPConfigOnRestart(t *testing.T) {
 }
 
 func TestPrepareAPsAllowsFreshEmptyInventory(t *testing.T) {
-	manager, addresses, err := prepareAPs(model.State{}, registryOptions{})
+	manager, err := prepareAPs(model.State{}, registryOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manager == nil || len(manager.Servers()) != 0 || len(addresses) != 0 {
-		t.Fatalf("fresh inventory should have no AP servers or DNS addresses: %v %v", manager, addresses)
+	if manager == nil || len(manager.Servers()) != 0 {
+		t.Fatalf("fresh inventory should have no AP servers: %v", manager)
 	}
 }
 
 func TestPrepareAPsSkipsUnassignedAP(t *testing.T) {
 	state := model.State{
 		Sites: []model.Site{{ID: "office", Name: "Office"}},
-		APs:   []model.APRecord{{ID: "ap-pending", ManagementIP: "127.0.0.4", SecretFile: "/not/ready/secret.bin"}},
+		APs:   []model.APRecord{{ID: "ap-pending", SecretFile: "/not/ready/secret.bin"}},
 	}
-	manager, addresses, err := prepareAPs(state, registryOptions{})
-	if err != nil || len(addresses) != 0 || len(manager.Servers()) != 0 {
-		t.Fatalf("unassigned AP should remain inactive: addresses %v, err %v", addresses, err)
+	manager, err := prepareAPs(state, registryOptions{})
+	if err != nil || len(manager.Servers()) != 0 {
+		t.Fatalf("unassigned AP should remain inactive: err %v", err)
 	}
 }
 
@@ -136,20 +135,20 @@ func (f *fakeAPConfig) PutDelivered(apID string, delivered model.DeliveredConfig
 var brokenPatch = json.RawMessage(`[1]`)
 
 // TestPrepareAPsIsolatesEachAP is design §4.4 "One AP never stops
-// another": no secret, a broken patch, a missing site or a bad pin affects
-// only that AP.
+// another": no secret, a broken patch or a missing site affects only that
+// AP. A stored pre-1.1 source pin, even a malformed one, is ignored.
 func TestPrepareAPsIsolatesEachAP(t *testing.T) {
 	secret := bytes.Repeat([]byte{5}, 32)
 	state := model.State{
 		Revision: 6, UpdatedAt: time.Unix(1794475905, 0),
 		Sites: []model.Site{{ID: "site-a", Name: "A"}},
 		APs: []model.APRecord{
-			{ID: "ap-good", SiteID: "site-a", ManagementIP: "127.0.0.2", Secret: secret},
-			{ID: "ap-no-secret", SiteID: "site-a", ManagementIP: "127.0.0.3"},
+			{ID: "ap-good", SiteID: "site-a", Secret: secret},
+			{ID: "ap-no-secret", SiteID: "site-a"},
 			{ID: "ap-broken-delivered", SiteID: "site-a", Secret: secret, Advanced: brokenPatch},
 			{ID: "ap-broken-never", SiteID: "site-a", Secret: secret, Advanced: brokenPatch},
 			{ID: "ap-lost-site", SiteID: "site-gone", Secret: secret},
-			{ID: "ap-bad-pin", SiteID: "site-a", ManagementIP: "not-an-ip", Secret: secret},
+			{ID: "ap-old-bad-pin", SiteID: "site-a", LegacySourcePin: "not-an-ip", Secret: secret},
 			{ID: "ap-unassigned", Secret: secret},
 		},
 		Networks: []model.Network{{ID: "wlan-a", SiteID: "site-a", SSID: "Example", PSK: "example-passphrase-01", VLANID: 1, Enabled: true}},
@@ -159,14 +158,14 @@ func TestPrepareAPsIsolatesEachAP(t *testing.T) {
 		"ap-broken-delivered": {Revision: 3, Timestamp: 1700000000.5, Bytes: lastDelivered},
 	}}
 	base := []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`)
-	manager, addresses, err := prepareAPs(state, registryOptions{Base: base, CertDER: []byte{1}, APConfig: store})
+	manager, err := prepareAPs(state, registryOptions{Base: base, CertDER: []byte{1}, APConfig: store})
 	if err != nil {
 		t.Fatalf("one bad AP failed the registry: %v", err)
 	}
-	if len(addresses) != 1 || addresses[0] != "127.0.0.2" {
-		t.Fatalf("addresses %v", addresses)
+	if _, ok := manager.Server("ap-old-bad-pin"); !ok {
+		t.Fatal("AP with a malformed stored legacy pin not served")
 	}
-	for _, id := range []string{"ap-no-secret", "ap-bad-pin", "ap-unassigned"} {
+	for _, id := range []string{"ap-no-secret", "ap-unassigned"} {
 		if _, ok := manager.Server(id); ok {
 			t.Fatalf("%s should not be served", id)
 		}
@@ -222,7 +221,7 @@ func TestCompileFailureServesDeliveredBytesOverTheWire(t *testing.T) {
 		Networks: []model.Network{{ID: "wlan-a", SiteID: "site-a", SSID: "Example", PSK: "example-passphrase-01", VLANID: 1, Enabled: true}},
 	}
 	options := registryOptions{Base: []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`), CertDER: tlsServer.Certificate().Raw, APConfig: store.APConfig()}
-	manager, _, err := prepareAPs(state, options)
+	manager, err := prepareAPs(state, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +254,7 @@ func TestCompileFailureServesDeliveredBytesOverTheWire(t *testing.T) {
 
 	state.APs[0].Advanced = brokenPatch
 	state.Revision = 3
-	manager, _, err = prepareAPs(state, options)
+	manager, err = prepareAPs(state, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,22 +278,18 @@ func TestReconcileAppliesProtocolFeaturesWithoutReregistering(t *testing.T) {
 	secret := bytes.Repeat([]byte{6}, 32)
 	state := model.State{
 		Sites: []model.Site{{ID: "site-a", Name: "A"}},
-		APs:   []model.APRecord{{ID: "ap-f", SiteID: "site-a", ManagementIP: "127.0.0.6", Secret: secret}},
+		APs:   []model.APRecord{{ID: "ap-f", SiteID: "site-a", Secret: secret}},
 	}
 	defaults, err := controller.ParseFeatures("subscribe_reply")
 	if err != nil {
 		t.Fatal(err)
 	}
 	options := registryOptions{Base: []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`), CertDER: []byte{1}, Features: defaults}
-	manager, _, err := prepareAPs(state, options)
+	manager, err := prepareAPs(state, options)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := dnsserver.NewResolver("127.0.0.6", "ep-terminator.mistsys.net", "192.0.2.10", "1.1.1.1:53")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := newAPRegistry(manager, resolver, options, state)
+	registry := newAPRegistry(manager, options, state)
 	server, _ := manager.Server("ap-f")
 	if !server.FeatureEnabled(controller.FeatureSubscribeReply) || server.FeatureEnabled(controller.FeaturePong2) {
 		t.Fatalf("default features not applied: %s", server.Features())
@@ -319,7 +314,45 @@ func TestReconcileAppliesProtocolFeaturesWithoutReregistering(t *testing.T) {
 }
 
 func TestPrepareAPsRejectsSharedProbeMisconfiguration(t *testing.T) {
-	if _, _, err := prepareAPs(model.State{}, registryOptions{UDPProbeSendTest: true}); err == nil {
+	if _, err := prepareAPs(model.State{}, registryOptions{UDPProbeSendTest: true}); err == nil {
 		t.Fatal("UDP test without a probe address accepted")
+	}
+}
+
+// TestStoredSourcePinNoLongerStrandsTheAP is the December 2026 outage: the
+// home AP's record still carried a pre-v1.1 management_ip (the home's old NAT
+// address), the WAN address changed, and every reconnect was refused until a
+// power cut wiped the AP's running config. APs are identified by their
+// authenticated hello ID and secret alone, so a record that still holds an
+// old address must authenticate and get its config from wherever it arrives.
+func TestStoredSourcePinNoLongerStrandsTheAP(t *testing.T) {
+	var handler http.Handler
+	tlsServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.ServeHTTP(w, r) }))
+	t.Cleanup(tlsServer.Close)
+	var secret [32]byte
+	for index := range secret {
+		secret[index] = byte(0x40 + index)
+	}
+	const apID = "02-aa-00-00-00-61"
+	state := model.State{
+		Revision: 1, UpdatedAt: time.Unix(1794475905, 0),
+		Sites:    []model.Site{{ID: "home", Name: "Home"}},
+		APs:      []model.APRecord{{ID: apID, SiteID: "home", LegacySourcePin: "203.0.113.247", Secret: secret[:]}},
+		Networks: []model.Network{{ID: "internet", SiteID: "home", SSID: "INTERNET", PSK: "example-passphrase-01", VLANID: 1, Enabled: true}},
+	}
+	manager, err := prepareAPs(state, registryOptions{Base: []byte(`{"WLANs":[{"Auth":{"Type":"psk"}}]}`), CertDER: tlsServer.Certificate().Raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler = manager
+	ctx := context.Background()
+	connected, err := fakeap.Connect(ctx, fakeap.Config{URL: "wss" + strings.TrimPrefix(tlsServer.URL, "https") + "/ws", ID: apID, Secret: secret})
+	if err != nil {
+		t.Fatalf("AP with a stored management_ip was refused from another address: %v", err)
+	}
+	defer connected.Close()
+	config, err := connected.FetchConfig(ctx, fakeap.ConfigRequest{})
+	if err != nil || !bytes.Contains(config, []byte("INTERNET")) {
+		t.Fatalf("AP did not get its WLAN config: %v\n%s", err, config)
 	}
 }

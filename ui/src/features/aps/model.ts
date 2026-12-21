@@ -7,7 +7,6 @@ import { parseTime } from '@/lib/time'
 
 export const STATUS_ORDER: APStatus[] = [
   'auth_failing',
-  'source_mismatch',
   'config_error',
   'never_connected',
   'offline',
@@ -23,8 +22,8 @@ export { AP_FILTERS, AP_SORTS }
 export type APFilter = (typeof AP_FILTERS)[number]
 export type APSort = (typeof AP_SORTS)[number]
 
-const ATTENTION: APStatus[] = ['auth_failing', 'source_mismatch', 'config_error', 'rejected', 'pending']
-const ATTENTION_FLAGS = ['verify_mismatch', 'local_files', 'rf_plan_missing', 'config_error', 'rejected', 'auth_failing', 'source_mismatch']
+const ATTENTION: APStatus[] = ['auth_failing', 'config_error', 'rejected', 'pending']
+const ATTENTION_FLAGS = ['verify_mismatch', 'local_files', 'rf_plan_missing', 'config_error', 'rejected', 'auth_failing']
 
 export function needsAttention(ap: APView): boolean {
   return ATTENTION.includes(ap.status) || ap.flags.some((flag) => ATTENTION_FLAGS.includes(flag))
@@ -124,7 +123,6 @@ export const flagLabels: Record<string, string> = {
   rf_plan_missing: 'Auto channel on fallback',
   local_files: 'Local config files on AP',
   auth_failing: 'Auth failing',
-  source_mismatch: 'Source mismatch',
   config_error: 'Config error',
   never_connected: 'Never connected',
   offline: 'Offline',

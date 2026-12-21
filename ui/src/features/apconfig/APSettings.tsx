@@ -9,7 +9,7 @@ import { describeError } from '@/api/errors'
 import { keys } from '@/api/keys'
 import { apSettingsQuery, locateAP, patchAP, PROTOCOL_FEATURES, unlocateAP, type APPatch, type APSettingsView } from '@/api/queries/apsettings'
 import { rfQuery, type RFProfileView } from '@/api/queries/rf'
-import { siteQuery, systemMigrationQuery, type SiteConfigView } from '@/api/queries/sites'
+import { siteQuery, type SiteConfigView } from '@/api/queries/sites'
 import type { Band, MutationResponse, RadioView } from '@/gen/api.gen'
 import { Identifier } from '@/components/app/identifiers'
 import { KV } from '@/components/app/KV'
@@ -148,22 +148,15 @@ function APSectionForm<V extends FieldValues>({ siteId, ap, formKey, values, sch
 
 // ---- General ----
 
-type GeneralForm = { name: string; site_id: string; management_ip: string; secret: string }
+type GeneralForm = { name: string; site_id: string; secret: string }
 
 function GeneralSection({ siteId, ap, site }: { siteId: string; ap: APSettingsView; site: SiteConfigView }) {
   const sites = useQuery(sitesQuery)
-  const system = useQuery(systemMigrationQuery)
-  const dnsMode = Boolean(system.data?.dns_mode || ap.dns_mode)
-  const toValues = (a: APSettingsView): GeneralForm => ({ name: a.name, site_id: a.site_id, management_ip: a.pinned_ip ?? '', secret: '' })
+  const toValues = (a: APSettingsView): GeneralForm => ({ name: a.name, site_id: a.site_id, secret: '' })
   const values = toValues(ap)
   const schema = z.object({
     name: z.string().trim().min(1, { error: 'Enter a name.' }).max(64, { error: 'At most 64 characters.' }),
     site_id: z.string().min(1, { error: 'Choose a site.' }),
-    management_ip: z
-      .string()
-      .trim()
-      .refine((v) => !v || isIP(v), { error: 'Enter an IPv4 or IPv6 address, or leave it empty.' })
-      .refine((v) => !dnsMode || Boolean(v), { error: 'Required while dismist serves AP DNS (DNS mode).' }),
     secret: z.string().refine((v) => !v || secretByteLength(v) === 32, { error: 'The secret must be exactly 32 bytes, as hex or base64.' }),
   })
   const target = (id: string) => sites.data?.find((s) => s.id === id)?.name ?? id
@@ -180,7 +173,6 @@ function GeneralSection({ siteId, ap, site }: { siteId: string; ap: APSettingsVi
         const body: APPatch = {}
         if ('name' in patch) body.name = v.name.trim()
         if ('site_id' in patch) body.site_id = v.site_id
-        if ('management_ip' in patch) body.management_ip = v.management_ip.trim()
         if (v.secret) body.secret = v.secret.replace(/\s/g, '')
         return body
       }}
@@ -198,7 +190,6 @@ function GeneralSection({ siteId, ap, site }: { siteId: string; ap: APSettingsVi
       <Section id="general" title="General">
         <OptionField k="ap.name" footer={<HostnamePreview apId={ap.id} fromName={site.ap_defaults.hostname_from_name} />} />
         <OptionField k="ap.site_id" control="select" choices={(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
-        <PinField dnsMode={dnsMode} />
         <SecretField hasSecret={ap.has_secret} />
         <KV
           items={[
@@ -232,25 +223,6 @@ function HostnamePreview({ apId, fromName }: { apId: string; fromName: boolean }
       Hostname: <span className="font-mono text-foreground">{hostnamePreview(name, apId, fromName) || '–'}</span>
       {fromName ? '' : ' (the site sends the name unchanged; see AP defaults)'}
     </p>
-  )
-}
-
-function PinField({ dnsMode }: { dnsMode: boolean }) {
-  const { setValue, control } = useFormContext<GeneralForm>()
-  const pin = useWatch({ control, name: 'management_ip' })
-  return (
-    <OptionField
-      k="ap.management_ip"
-      placeholder="Any address"
-      help={dnsMode ? 'Required while dismist serves AP DNS (DNS mode).' : undefined}
-      footer={
-        pin ? (
-          <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setValue('management_ip', '', { shouldDirty: true, shouldValidate: true })}>
-            Clear pin
-          </Button>
-        ) : null
-      }
-    />
   )
 }
 

@@ -115,7 +115,7 @@ func TestRegistryPassesProtocolHooks(t *testing.T) {
 			Features: map[string]bool{"config_change_notify": true}, LocalFiles: []model.LocalFile{}}},
 	}
 	locate := time.Now().Add(time.Hour)
-	manager, _, err := prepareAPs(state, registryOptions{
+	manager, err := prepareAPs(state, registryOptions{
 		Base: []byte(`{"Timestamp":1}`), CertDER: []byte{1},
 		Events:      func(event controller.Event) { events = append(events, event) },
 		PushMode:    func(model.APRecord) string { return controller.PushModeReconnect },

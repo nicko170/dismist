@@ -69,7 +69,7 @@ func legacyFields(t *testing.T, path string) map[string]string {
 		result["network/"+network.ID] = string(network.Advanced) + "|" + network.SSID + "|" + network.PSK
 	}
 	for _, ap := range state.APs {
-		result["ap/"+ap.ID] = string(ap.Advanced) + "|" + ap.ManagementIP
+		result["ap/"+ap.ID] = string(ap.Advanced) + "|" + ap.LegacySourcePin
 	}
 	return result
 }
@@ -261,9 +261,9 @@ func TestProductionDatabaseFromV030(t *testing.T) {
 	if ap.ConfigRevision != fixture.ConfigRevision {
 		t.Fatalf("the AP's config revision moved: %d -> %d", fixture.ConfigRevision, ap.ConfigRevision)
 	}
-	if ap.PinnedIP != "127.0.0.1" || ap.Overrides.RF["5"] == nil || ap.Overrides.RF["5"].Channel == nil || *ap.Overrides.RF["5"].Channel != 149 ||
+	if ap.Overrides.RF["5"] == nil || ap.Overrides.RF["5"].Channel == nil || *ap.Overrides.RF["5"].Channel != 149 ||
 		ap.Overrides.RF["2.4"] == nil || ap.Overrides.RF["2.4"].Channel == nil || *ap.Overrides.RF["2.4"].Channel != 1 {
-		t.Fatalf("AP lift: pin %q overrides %+v", ap.PinnedIP, ap.Overrides.RF)
+		t.Fatalf("AP lift: overrides %+v", ap.Overrides.RF)
 	}
 	var wlan api.WLANView
 	get("/api/sites/"+fixture.SiteID+"/networks/"+fixture.NetworkID, &wlan)

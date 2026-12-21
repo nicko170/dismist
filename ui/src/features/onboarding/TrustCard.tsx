@@ -29,7 +29,7 @@ export function TrustCard() {
               <dt className="text-xs text-muted-foreground">AP endpoint (WSS URL)</dt>
               <dd className="min-w-0">
                 {view.data.dns_mode ? (
-                  <span>DNS mode: the AP keeps the stock Mist name and must be pinned.</span>
+                  <span>DNS mode: the AP keeps the stock Mist name.</span>
                 ) : view.data.wss_url ? (
                   <Identifier value={view.data.wss_url} />
                 ) : (

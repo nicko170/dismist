@@ -214,7 +214,6 @@ export const restHandlers: HttpHandler[] = [
     }
     const body = (await request.json().catch(() => ({}))) as Partial<APView> & {
       secret?: string
-      management_ip?: string
       protocol_features?: Record<string, boolean>
       overrides?: Record<string, unknown>
     }
@@ -243,7 +242,6 @@ export const restHandlers: HttpHandler[] = [
     const id = (body.id ?? '').trim().toLowerCase().replace(/[:.]/g, '-')
     if (!/^([0-9a-f]{2}-){5}[0-9a-f]{2}$/.test(id)) fields.id = 'Use the AP’s Ethernet MAC address.'
     if (secretBytes(body.secret ?? '') !== 32) fields.secret = 'The secret must be 32 bytes, as hex or base64.'
-    if (body.management_ip && !/^\d{1,3}(\.\d{1,3}){3}$/.test(body.management_ip)) fields.management_ip = 'Enter an IPv4 address, or leave it blank.'
     if (Object.keys(fields).length) return fail(400, 'Check the highlighted fields.', 'invalid', fields)
     if (data.aps.some((a) => a.id === id)) return fail(409, 'An AP with this ID is already registered.', 'conflict', { id: 'Already registered.' })
     const created: APView = {

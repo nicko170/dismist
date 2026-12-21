@@ -71,12 +71,13 @@ checkout, run `npm --prefix web ci`, `npm --prefix web run build` (and, for
 the new UI at `/next/`, `npm --prefix ui ci` and `npm --prefix ui run build`),
 then `go test ./...` and `go build ./cmd/dismistd`.
 
-dismist identifies each AP by its authenticated ID, not its source address.
+dismist identifies each AP by its authenticated ID and secret, never by its
+source address, so an AP keeps working when its address or NAT changes.
 An AP either connects to a custom WSS endpoint (`-ap-url`) or keeps the stock
-endpoint and uses the controller as DNS: for pinned AP source addresses, the
-controller maps `ep-terminator.mistsys.net` to the advertised controller IP
-and forwards other questions to `-upstream-dns`. It refuses DNS from
-addresses that are not pinned. APs also need a compatible controller
+endpoint and uses the controller as DNS: for sources in `-dns-allow` (by
+default private networks), the controller maps `ep-terminator.mistsys.net` to
+the advertised controller IP and forwards other questions to `-upstream-dns`.
+It refuses DNS from every other address. APs also need a compatible controller
 certificate in their trust store, and each AP's existing device secret is
 uploaded when it is registered and kept in the database. The locally
 generated `data/ca.crt` must be installed into the AP trust store;

@@ -9,18 +9,17 @@ import (
 	"time"
 
 	"github.com/nicko170/dismist/internal/controller"
-	"github.com/nicko170/dismist/internal/dnsserver"
 	"github.com/nicko170/dismist/internal/model"
 )
 
+// apBinding is what an AP's registration depends on. APs are identified by
+// their authenticated hello ID and secret, never by source address.
 type apBinding struct {
-	address string
-	secret  string
+	secret string
 }
 
 type apRegistry struct {
 	manager      *controller.Manager
-	resolver     *dnsserver.Resolver
 	options      registryOptions
 	active       map[string]apBinding
 	mutationLock *sync.Mutex
@@ -31,9 +30,9 @@ type apRegistry struct {
 	noSecret map[string]bool
 }
 
-func newAPRegistry(manager *controller.Manager, resolver *dnsserver.Resolver, options registryOptions, initial model.State) *apRegistry {
+func newAPRegistry(manager *controller.Manager, options registryOptions, initial model.State) *apRegistry {
 	registry := &apRegistry{
-		manager: manager, resolver: resolver, options: options,
+		manager: manager, options: options,
 		active: make(map[string]apBinding), mutationLock: options.MutationLock,
 		refused: make(map[string]apBinding), noSecret: make(map[string]bool),
 	}
@@ -42,7 +41,7 @@ func newAPRegistry(manager *controller.Manager, resolver *dnsserver.Resolver, op
 	}
 	for _, ap := range initial.APs {
 		if _, ok := manager.Server(ap.ID); ok {
-			registry.active[ap.ID] = bindingForAP(ap, options)
+			registry.active[ap.ID] = bindingForAP(ap)
 		} else if ap.SiteID != "" && len(ap.Secret) != model.SecretSize {
 			registry.noSecret[ap.ID] = true // prepareAPs already logged it
 		}
@@ -59,8 +58,8 @@ func (r *apRegistry) reconcileCurrent(store model.StateStore) error {
 	return r.reconcile(store.Snapshot())
 }
 
-func bindingForAP(ap model.APRecord, options registryOptions) apBinding {
-	return apBinding{address: bindingAddress(ap, options), secret: string(ap.Secret)}
+func bindingForAP(ap model.APRecord) apBinding {
+	return apBinding{secret: string(ap.Secret)}
 }
 
 // reconcile applies registration changes, and each AP's protocol feature
@@ -82,7 +81,7 @@ func (r *apRegistry) reconcile(state model.State) error {
 			}
 			continue
 		}
-		desired[ap.ID] = bindingForAP(ap, r.options)
+		desired[ap.ID] = bindingForAP(ap)
 	}
 	r.noSecret = missingSecret
 	for id, binding := range r.refused {
@@ -91,16 +90,14 @@ func (r *apRegistry) reconcile(state model.State) error {
 		}
 	}
 	defer r.syncFeatures(state)
-	// Withdraw stale registrations before adding new ones. The DNS allowlist
-	// is rebuilt from the active set afterwards, so APs may share addresses.
-	defer r.syncDNS()
+	// Withdraw stale registrations before adding new ones.
 	for id, active := range r.active {
 		if desired[id] == active {
 			continue
 		}
 		r.manager.Remove(id)
 		delete(r.active, id)
-		log.Printf("AP %s registration withdrawn%s", id, fromAddress(active.address))
+		log.Printf("AP %s registration withdrawn", id)
 	}
 	var failures []error
 	for _, ap := range state.APs {
@@ -113,7 +110,7 @@ func (r *apRegistry) reconcile(state model.State) error {
 		}
 		one := state
 		one.APs = []model.APRecord{ap}
-		prepared, _, err := prepareAPs(one, r.options)
+		prepared, err := prepareAPs(one, r.options)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("AP %s: %w", ap.ID, err))
 			continue
@@ -124,12 +121,12 @@ func (r *apRegistry) reconcile(state model.State) error {
 			r.refused[ap.ID] = binding
 			continue
 		}
-		if err := r.manager.Register(ap.ID, binding.address, server); err != nil {
+		if err := r.manager.Register(ap.ID, server); err != nil {
 			failures = append(failures, fmt.Errorf("AP %s: %w", ap.ID, err))
 			continue
 		}
 		r.active[ap.ID] = binding
-		log.Printf("AP %s registered%s", ap.ID, fromAddress(binding.address))
+		log.Printf("AP %s registered", ap.ID)
 	}
 	return errors.Join(failures...)
 }
@@ -149,26 +146,6 @@ func (r *apRegistry) syncFeatures(state model.State) {
 			}
 		}
 	}
-}
-
-// syncDNS allows AP DNS for every active AP's pinned address.
-func (r *apRegistry) syncDNS() {
-	addresses := make([]string, 0, len(r.active))
-	for _, binding := range r.active {
-		if binding.address != "" {
-			addresses = append(addresses, binding.address)
-		}
-	}
-	if err := r.resolver.ReplaceAPs(addresses); err != nil {
-		log.Printf("AP DNS allowlist: %v", err)
-	}
-}
-
-func fromAddress(address string) string {
-	if address == "" {
-		return " (any source address)"
-	}
-	return " pinned to " + address
 }
 
 func runAPRegistry(ctx context.Context, store model.StateStore, registry *apRegistry, interval time.Duration) {

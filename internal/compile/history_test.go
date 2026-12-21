@@ -108,13 +108,12 @@ func TestRestoreAPOverridesNotIdentity(t *testing.T) {
 	r := snapshotRecord(state, 7)
 	now := newTypedState()
 	now.APs[0].Name = "Renamed"
-	now.APs[0].ManagementIP = "192.0.2.5"
 	now.APs[0].Features = map[string]bool{"pong2": true}
 	if _, err := Restore(&now, r, historyKey, RestoreOptions{Now: typedTime}); err != nil {
 		t.Fatal(err)
 	}
 	ap := now.APs[0]
-	if ap.LEDBrightness == nil || *ap.LEDBrightness != 40 || ap.Name != "Renamed" || ap.ManagementIP != "192.0.2.5" || !ap.Features["pong2"] {
+	if ap.LEDBrightness == nil || *ap.LEDBrightness != 40 || ap.Name != "Renamed" || !ap.Features["pong2"] {
 		t.Fatalf("AP restore %+v", ap)
 	}
 	// Restoring a digest placeholder in an expert patch needs the value.

@@ -62,13 +62,6 @@ export function verifySteps(ap: VerifyInput, waitingSinceMs = 0): VerifyStep[] {
       state: 'error',
       detail: 'The AP said hello but its proof did not match: the stored secret is not this AP’s. Read it again from the AP’s EEPROM (offset 0x400) and update the AP.',
     })
-  } else if (ap.status === 'source_mismatch') {
-    steps.push({
-      id: 'hello',
-      label: 'Connected from an unexpected address',
-      state: 'error',
-      detail: 'The AP authenticated from an address other than its pinned source IP. Clear the pin, or correct it.',
-    })
   } else if (!seen) {
     steps.push({
       id: 'hello',

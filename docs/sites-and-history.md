@@ -19,14 +19,11 @@ not part of identity**: any number of APs can connect from one NAT address,
 and every view shows each AP's own LAN address (`lan_ip`, reported by the
 AP) beside the address its session comes from (`remote_address`).
 
-An AP record may pin a source IP; a pinned AP is accepted only from that
-address. Pins also feed the optional DNS mode, where the controller answers
-the Mist hostname only to pinned addresses, so every AP that relies on it
-must be pinned. An AP whose `cloud.ini` names the controller's own hostname
-needs neither.
+An AP is identified by the ID and secret it authenticates with, never by its
+source address, so it keeps working when its address or NAT changes.
 
 An ID that says hello without a record, and a registered AP whose attempts
-fail authentication or come from the wrong pinned address, appear in the
+fail authentication, appear in the
 **pending list** (Add an AP › Waiting to be adopted). A dismissed entry stays
 hidden for 30 days; its attempts keep counting.
 

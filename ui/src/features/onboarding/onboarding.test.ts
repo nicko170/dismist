@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { WLANLive } from '@/gen/api.gen'
 import { buildOnboardCommand, parseAPAddress, shellQuote } from './command'
-import { decodeSecret, formField, isIPLiteral, registerSchema, toAPInput, toHex } from './schema'
+import { decodeSecret, formField, registerSchema, toAPInput, toHex } from './schema'
 import { NO_HELLO_HINT_MS, describeBroadcast, verifyFinished, verifySteps, type VerifyInput } from './verify'
 
 const hex = 'a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf'
@@ -27,43 +27,27 @@ describe('decodeSecret', () => {
   })
 })
 
-describe('isIPLiteral', () => {
-  it('accepts IPv4 and IPv6 literals only', () => {
-    expect(['192.0.2.1', '198.51.100.255', '2001:db8::1', '::1'].filter((v) => !isIPLiteral(v))).toEqual([])
-    expect(['192.0.2.256', '192.0.2', '01.2.3.4', 'example.net', '2001:db8::zz', ''].filter(isIPLiteral)).toEqual([])
-  })
-})
-
 describe('registerSchema', () => {
-  const base = { id: 'AA:BB:CC:00:00:01', name: ' Hallway ', site_id: 'home', secret: hex, pinned_ip: '' }
+  const base = { id: 'AA:BB:CC:00:00:01', name: ' Hallway ', site_id: 'home', secret: hex }
 
   it('normalises the ID and sends the secret as hex', () => {
-    const schema = registerSchema({ dnsMode: false, registered: new Set() })
+    const schema = registerSchema({ registered: new Set() })
     const values = schema.parse({ ...base, secret: base64 })
     expect(toAPInput(values)).toEqual({ id: 'aa-bb-cc-00-00-01', name: 'Hallway', site_id: 'home', secret: hex })
-    expect(toAPInput(schema.parse({ ...base, pinned_ip: '198.51.100.7' })).management_ip).toBe('198.51.100.7')
   })
 
   it('reports each problem on its own field', () => {
-    const schema = registerSchema({ dnsMode: false, registered: new Set(['aa-bb-cc-00-00-01']) })
-    const result = schema.safeParse({ id: 'aabbcc000001', name: '', site_id: '', secret: 'abcd', pinned_ip: 'nope' })
+    const schema = registerSchema({ registered: new Set(['aa-bb-cc-00-00-01']) })
+    const result = schema.safeParse({ id: 'aabbcc000001', name: '', site_id: '', secret: 'abcd' })
     expect(result.success).toBe(false)
     const fields = Object.fromEntries(result.error!.issues.map((issue) => [issue.path[0], issue.message]))
     expect(fields.id).toMatch(/already registered/)
     expect(fields.name).toMatch(/name/)
     expect(fields.site_id).toMatch(/site/)
     expect(fields.secret).toMatch(/32 bytes/)
-    expect(fields.pinned_ip).toMatch(/IP address/)
-  })
-
-  it('requires the pin in DNS mode', () => {
-    const dns = registerSchema({ dnsMode: true, registered: new Set() })
-    expect(dns.safeParse(base).error?.issues[0]).toMatchObject({ path: ['pinned_ip'] })
-    expect(dns.safeParse({ ...base, pinned_ip: '198.51.100.7' }).success).toBe(true)
   })
 
   it('maps server field names onto form fields', () => {
-    expect(formField('management_ip')).toBe('pinned_ip')
     expect(formField('secret')).toBe('secret')
     expect(formField('model')).toBeNull()
   })
@@ -126,9 +110,8 @@ describe('verifySteps', () => {
     expect(verifyFinished(broadcasting)).toBe('ok')
   })
 
-  it('stops on authentication, source, compile and apply errors', () => {
+  it('stops on authentication, compile and apply errors', () => {
     expect(verifySteps({ ...fresh, status: 'auth_failing' })[1]).toMatchObject({ state: 'error', label: 'Authentication failed' })
-    expect(verifySteps({ ...fresh, status: 'source_mismatch' })[1].state).toBe('error')
     const connected = { ...fresh, connected: true, connected_at: '2026-11-14T05:00:00Z', firmware: 'x' }
     expect(verifySteps({ ...connected, status: 'config_error', last_error: 'bad patch' })[2]).toMatchObject({ state: 'error', detail: 'bad patch' })
     const rejected = verifySteps({ ...connected, status: 'rejected', last_error: 'Can’t unmarshal' })

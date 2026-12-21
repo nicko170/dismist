@@ -19,7 +19,6 @@ const base = {
   lan_ip: '',
   remote_address: '',
   behind_nat: false,
-  pinned_ip: '',
   has_secret: true,
   config_revision: 42,
   applied_revision: 42,

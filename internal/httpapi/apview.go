@@ -105,9 +105,6 @@ func (s *Server) apStatus(ctx apContext, ap model.APRecord, obs apObs) (api.APSt
 	if ctx.recentPending(ap.ID, controller.PendingAuthFailed) {
 		applies = append(applies, api.APStatusAuthFailing)
 	}
-	if ctx.recentPending(ap.ID, controller.PendingSourceMismatch) {
-		applies = append(applies, api.APStatusSourceMismatch)
-	}
 	if obs.status.CompileError != "" || obs.status.ConfigSource == controller.ConfigSourceDelivered || obs.status.ConfigSource == controller.ConfigSourceNone {
 		applies = append(applies, api.APStatusConfigError)
 	}
@@ -140,7 +137,7 @@ func (s *Server) apStatus(ctx apContext, ap model.APRecord, obs apObs) (api.APSt
 		}
 	}
 	order := []api.APStatus{
-		api.APStatusAuthFailing, api.APStatusSourceMismatch, api.APStatusConfigError,
+		api.APStatusAuthFailing, api.APStatusConfigError,
 		api.APStatusNeverConnected, api.APStatusOffline, api.APStatusRejected,
 		api.APStatusPending, api.APStatusApplying, api.APStatusInSync,
 	}
@@ -271,8 +268,8 @@ func (s *Server) apViewFrom(ctx apContext, ap model.APRecord, obs apObs) api.APV
 		ID: ap.ID, Name: ap.Name, SiteID: ap.SiteID, Model: ap.Model, ModelSource: "record",
 		Firmware: ap.Firmware, Status: status, Flags: flags, Connected: obs.status.Connected,
 		ConnectedAt: timePtr(obs.status.ConnectedAt), LastSeen: timePtr(obs.status.LastSeen),
-		RemoteAddress: remoteHost(obs.status.RemoteAddress), PinnedIP: ap.ManagementIP,
-		HasSecret: len(ap.Secret) == model.SecretSize, ConfigRevision: compile.ConfigRevision(ctx.state, ap),
+		RemoteAddress: remoteHost(obs.status.RemoteAddress),
+		HasSecret:     len(ap.Secret) == model.SecretSize, ConfigRevision: compile.ConfigRevision(ctx.state, ap),
 		AppliedRevision: obs.status.AppliedRevision, LastError: obs.status.LastError,
 		Radios: []api.RadioSummary{}, UpdatedRev: ap.UpdatedRev,
 	}
@@ -289,9 +286,6 @@ func (s *Server) apViewFrom(ctx apContext, ap model.APRecord, obs apObs) api.APV
 	view.FirmwareTested = view.Firmware == api.TestedFirmware
 	if view.LastSeen == nil {
 		view.LastSeen = timePtr(known.ObservedAt)
-	}
-	if view.PinnedIP == "" {
-		view.PinnedIP = obs.pinnedIP
 	}
 	view.LANIP = lanIP(obs, known)
 	view.BehindNAT = behindNAT(view.LANIP, view.RemoteAddress)

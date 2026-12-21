@@ -81,7 +81,6 @@ export type Band = typeof Band24 | typeof Band5;
  * order (design §3.4).
  */
 export const APStatusAuthFailing = "auth_failing";
-export const APStatusSourceMismatch = "source_mismatch";
 export const APStatusConfigError = "config_error";
 export const APStatusNeverConnected = "never_connected";
 export const APStatusOffline = "offline";
@@ -89,7 +88,7 @@ export const APStatusRejected = "rejected";
 export const APStatusPending = "pending";
 export const APStatusApplying = "applying";
 export const APStatusInSync = "in_sync";
-export type APStatus = typeof APStatusAuthFailing | typeof APStatusSourceMismatch | typeof APStatusConfigError | typeof APStatusNeverConnected | typeof APStatusOffline | typeof APStatusRejected | typeof APStatusPending | typeof APStatusApplying | typeof APStatusInSync;
+export type APStatus = typeof APStatusAuthFailing | typeof APStatusConfigError | typeof APStatusNeverConnected | typeof APStatusOffline | typeof APStatusRejected | typeof APStatusPending | typeof APStatusApplying | typeof APStatusInSync;
 /**
  * TestedFirmware is the firmware build the typed options were built
  * against; APView.FirmwareTested compares with it.
@@ -138,10 +137,6 @@ export interface APView {
    */
   remote_address: string;
   behind_nat: boolean;
-  /**
-   * PinnedIP is the optional source pin; "" means any address.
-   */
-  pinned_ip: string;
   has_secret: boolean;
   config_revision: number /* uint64 */;
   applied_revision: number /* uint64 */;
@@ -424,9 +419,8 @@ export interface APDetail extends APView {
  * PendingReason is why an AP is in the pending-adoption list.
  */
 export const PendingReasonUnregistered = "unregistered";
-export const PendingReasonSourceMismatch = "source_mismatch";
 export const PendingReasonAuthFailed = "auth_failed";
-export type PendingReason = typeof PendingReasonUnregistered | typeof PendingReasonSourceMismatch | typeof PendingReasonAuthFailed;
+export type PendingReason = typeof PendingReasonUnregistered | typeof PendingReasonAuthFailed;
 /**
  * PendingAP is an AP that said hello but is not served (GET
  * /api/aps/pending, phase 1).
@@ -468,7 +462,6 @@ export type APList = APView[];
 export interface APPatch {
   name?: string;
   site_id?: string;
-  management_ip?: string;
   secret?: string;
   local_files?: LocalFileView[];
   protocol_features?: { [feature: string]: boolean | null };
@@ -540,14 +533,14 @@ export interface APLog {
 }
 /**
  * APInput is POST /api/aps. Secret is the AP's 32-byte EEPROM secret as hex
- * or base64. ManagementIP is the optional source pin.
+ * or base64. APs are identified by their authenticated hello ID, never by
+ * source address.
  */
 export interface APInput {
   id: string;
   name: string;
   site_id: string;
   secret: string;
-  management_ip?: string;
   local_files?: LocalFileView[];
 }
 /**

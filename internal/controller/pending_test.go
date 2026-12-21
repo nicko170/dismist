@@ -106,7 +106,7 @@ func TestUnknownHelloFeedsPendingList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fixture.manager.Register(config.ID, "", server); err != nil {
+	if err := fixture.manager.Register(config.ID, server); err != nil {
 		t.Fatal(err)
 	}
 	if len(fixture.manager.Pending()) != 0 || fixture.manager.PendingRevision() == revision {
@@ -122,42 +122,22 @@ func TestUnknownHelloFeedsPendingList(t *testing.T) {
 	}
 }
 
-func TestSourceMismatchAndAuthFailuresArePendingWithReason(t *testing.T) {
+func TestAuthFailuresArePendingWithReason(t *testing.T) {
 	fixture := newPendingFixture(t)
 	ctx := context.Background()
-	pinned, err := NewServer(Options{AllowedIP: "192.0.2.50", ID: "02-aa-00-00-00-31", Secret: secretOf(3), CertDER: fixture.cert, Config: []byte(`{}`)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := fixture.manager.Register("02-aa-00-00-00-31", "192.0.2.50", pinned); err != nil {
-		t.Fatal(err)
-	}
 	open, err := NewServer(Options{ID: "02-aa-00-00-00-32", Secret: secretOf(4), CertDER: fixture.cert, Config: []byte(`{}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fixture.manager.Register("02-aa-00-00-00-32", "", open); err != nil {
+	if err := fixture.manager.Register("02-aa-00-00-00-32", open); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := fakeap.Connect(ctx, fakeap.Config{URL: fixture.url, ID: "02-aa-00-00-00-31", Secret: secretOf(3)}); err == nil {
-		t.Fatal("pinned AP authenticated from the wrong source")
 	}
 	// The wrong secret: the AP refuses the controller's proof and leaves.
 	if _, err := fakeap.Connect(ctx, fakeap.Config{URL: fixture.url, ID: "02-aa-00-00-00-32", Secret: secretOf(9)}); !errors.Is(err, fakeap.ErrServerProof) {
 		t.Fatalf("AP with another secret: %v", err)
 	}
-	reasons := map[string]string{}
-	for _, entry := range fixture.manager.Pending() {
-		reasons[entry.ID] = entry.Reason
-	}
-	if reasons["02-aa-00-00-00-31"] != PendingSourceMismatch {
-		t.Fatalf("pending reasons: %v", reasons)
-	}
 	waitCounters(t, open, func(c Counters) bool { return c.AuthFailures[AuthStageProof] == 1 })
 	waitPending(t, fixture.manager, "02-aa-00-00-00-32", PendingAuthFailed)
-	if got := pinned.Counters().SourceMismatches; got != 1 {
-		t.Fatalf("source mismatches = %d", got)
-	}
 	// A hello the session refuses (suite 2) is a hello-stage failure.
 	hello := fmt.Sprintf(`{"version":2,"id":"02-aa-00-00-00-32","AuthType":"ap","model":"AP33-WW","firmware":"fw","suite":2,"counter":5,"QC":"%s","ENV":"production"}`,
 		strings.Repeat("A", 43)+"=")

@@ -43,8 +43,6 @@ export function attentionItems({
     const to = apPath(ap)
     const flags = new Set([ap.status, ...ap.flags])
     if (flags.has('auth_failing')) add({ id: `auth-${ap.id}`, severity: 'crit', title: `${ap.name}: authentication is failing`, detail: 'The AP’s secret does not match the one stored for it.', to })
-    if (flags.has('source_mismatch'))
-      add({ id: `src-${ap.id}`, severity: 'crit', title: `${ap.name} is connecting from an address it is not pinned to`, to })
     if (flags.has('config_error'))
       add({ id: `cerr-${ap.id}`, severity: 'crit', title: `dismist could not compile ${ap.name}’s config`, detail: 'It keeps receiving its last delivered config.', to })
     if (ap.status === 'offline') {

@@ -181,7 +181,7 @@ export function apExtras(id: string) {
   return extras.get(id)!
 }
 
-export async function patchAP(request: Request, ap: APView, body: Partial<APView> & { secret?: string; management_ip?: string; protocol_features?: Record<string, boolean>; overrides?: Record<string, unknown> }) {
+export async function patchAP(request: Request, ap: APView, body: Partial<APView> & { secret?: string; protocol_features?: Record<string, boolean>; overrides?: Record<string, unknown> }) {
   const extra = apExtras(ap.id)
   const changes: Change[] = []
   if (body.overrides) {
@@ -200,7 +200,6 @@ export async function patchAP(request: Request, ap: APView, body: Partial<APView
   return respond(request, ap.site_id, preview, impact, [], () => {
     if (body.name !== undefined) ap.name = body.name.trim()
     if (body.site_id !== undefined) ap.site_id = body.site_id
-    if (body.management_ip !== undefined) ap.pinned_ip = body.management_ip
     if (body.secret !== undefined) ap.has_secret = true
     if (body.protocol_features) Object.assign(extra.protocol_features, body.protocol_features)
     if (body.overrides) Object.assign(extra.overrides, body.overrides)
