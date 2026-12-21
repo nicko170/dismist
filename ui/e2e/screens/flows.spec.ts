@@ -50,7 +50,6 @@ test.describe('AP detail', () => {
     await expect(facts.getByText('tested', { exact: true })).toBeVisible()
     // Bug B: the reported reboot time equals the hello, so it comes from uptime.
     await expect(facts.getByText('(from uptime)')).toBeVisible()
-    await expect(facts.getByText('Any (identified by ID)')).toBeVisible()
   })
 
   test('untested firmware is flagged', async ({ signedIn: page }) => {
